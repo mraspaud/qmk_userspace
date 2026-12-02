@@ -1,8 +1,24 @@
 #pragma once
 
-// Handedness
+// Handedness is stored in each half's EEPROM: flash each half once with its
+// *-split-left / *-split-right target (see README.md).
 #undef SPLIT_HAND_PIN
 #define EE_HANDS
+
+// Split master election: see split_role.h, included in keymap.c. It waits for
+// the USB host as long as needed and starts the secondary as soon as the
+// master talks to it, so SPLIT_USB_TIMEOUT is not used. The watchdog is only a
+// safety net: it reboots a half that elected itself secondary but never hears
+// from a master (e.g. noise taken for traffic). A correct secondary is pinged
+// by the master within ~0.5 s, after which the watchdog never fires, not even
+// while the computer sleeps.
+#define SPLIT_WATCHDOG_ENABLE
+
+// No NO_USB_STARTUP_CHECK: on ChibiOS it compiles out the USB suspend loop,
+// which is the only place that sends remote wakeup, so the keyboard could not
+// wake the computer. The secondary half is unaffected: its USB is stopped, so
+// it never enters that loop.
+#define USB_SUSPEND_WAKEUP_DELAY 200
 
 // Bootmagic: hold the outer top key of the half plugged into USB while
 // plugging it in to enter the bootloader. Set per half: the Cantor Pro board
@@ -19,6 +35,22 @@
 #define BOOTMAGIC_ROW_RIGHT 4
 #define BOOTMAGIC_COLUMN_RIGHT 5
 
+// Tap-hold: home-row mods, the R and Space layer keys, and the q thumb.
+#define TAPPING_TERM 250
+#define PERMISSIVE_HOLD
+#define FLOW_TAP_TERM 150
+#define CHORDAL_HOLD
+#define SPECULATIVE_HOLD
+
+// Unicode input (â, ê, ‽...) through Ctrl+Shift+U on Linux.
+#define UNICODE_SELECTED_MODES UNICODE_MODE_LINUX
+#define UNICODE_KEY_LNX LCTL(LSFT(KC_U))
+#define UNICODE_TYPE_DELAY 10
+
+// Enables combo_should_trigger() in keymap.c: the layer combos only fire when
+// the keyboard was idle, and the L_NUMSYM backspace combo is delayed.
+#define COMBO_SHOULD_TRIGGER
+
 // Lighting (Shore), only on boards with LEDs (Cantor Pro, not the classic
 // Black Pill Cantor, which shares this keymap).
 #ifdef RGBLIGHT_ENABLE
@@ -29,31 +61,3 @@
 #    undef RGBLED_SPLIT
 #    define RGBLED_SPLIT { 7, 7 }
 #endif
-
-#define TAPPING_TERM 250
-#define PERMISSIVE_HOLD
-#define FLOW_TAP_TERM 150
-#define CHORDAL_HOLD
-#define SPECULATIVE_HOLD
-#define UNICODE_SELECTED_MODES UNICODE_MODE_LINUX
-#define UNICODE_KEY_LNX LCTL(LSFT(KC_U))
-#define UNICODE_TYPE_DELAY 10
-#define MAX_DEFERRED_EXECUTORS 10
-#define USB_SUSPEND_WAKEUP_DELAY 200
-// Not NO_USB_STARTUP_CHECK: on ChibiOS it compiles out the USB suspend loop,
-// which is the only place that sends remote wakeup, so the keyboard could not
-// wake the computer. The secondary half is unaffected: its USB is stopped, so
-// it never enters that loop.
-
-// Enables the combo_should_trigger() hook below (used to guard the layer
-// combos against misfires while typing, and to delay the sym backspace combo).
-#define COMBO_SHOULD_TRIGGER
-
-// Cold boot: master/slave is chosen by split_role.h (included in keymap.c),
-// which waits for the USB host as long as needed, and starts the secondary as
-// soon as the master talks to it. SPLIT_USB_TIMEOUT is therefore unused.
-// The watchdog is only a safety net: it reboots a half that elected itself
-// secondary but never hears from a master (e.g. noise taken for traffic).
-// A correct secondary is pinged by the master within ~0.5 s, after which the
-// watchdog never fires, not even while the computer sleeps.
-#define SPLIT_WATCHDOG_ENABLE

@@ -1,375 +1,121 @@
+# keymap-drawer (https://github.com/caksoylar/keymap-drawer) description of
+# keymap.c, rendered to keymap.svg for README.md:
+#   keymap draw thornium.yaml > keymap.svg
+# t: tap, s: with Shift, h: on hold (or double tap where marked 2x).
 layout:
     qmk_keyboard: cantor
     layout_name: LAYOUT_split_3x6_3
 layers:
     Base:
-        - [
-              Z,
-              B,
-              W,
-              H,
-              G,
-              { t: '"', s: "`" },
-              { t: ":", s: ";" },
-              { t: ".", s: "!" },
-              { t: "/", s: "*" },
-              J,
-              X,
-              { t: "@", s: "#" },
-          ]
-        - [
-              { h: $$mdi:apple-keyboard-control$$, t: "(", s: ">" },
-              # S,
-              {
-                  tl: "S", # Center
-                  tr: "%", # Top-Left (Shifted)
-                  h: "Ctrl", # Bottom-Right (Hold)
-                  t: "S",
-                  bl: "F5", # Bottom-Left
-                  br: "5",
-              }, # Top-Right
-              C,
-              { h: $$mdi:apple-keyboard-shift$$, t: N },
-              { t: T },
-              K,
-              { t: ",", s: "?" },
-              { t: A },
-              { h: $$mdi:apple-keyboard-shift$$, t: E },
-              I,
-              M,
-              { h: $$mdi:apple-keyboard-control$$, t: ")", s: ">" },
-          ]
-        - [
-              { t: "[", s: "{" },
-              F,
-              P,
-              L,
-              D,
-              V,
-              { t: "=", s: "+" },
-              U,
-              O,
-              Y,
-              "Th",
-              { t: "]", s: "}" },
-          ]
-        - Q
-        - { h: SYM, t: R }
-        - { h: $$mdi:apple-keyboard-option$$, t: $$mdi:keyboard-esc$$ }
-        - [{ t: "_", s: "-" }]
-        - { h: NAV, t: $$mdi:keyboard-space$$ }
+        - [Z, B, W, H, G, { t: '"', s: "`" }, { t: ":", s: ";" }, { t: ".", s: "!" }, { t: "/", s: "*" }, J, X, { t: "@", s: "#" }]
+        - - { t: "(", s: "<" }
+          - { t: S, h: $$mdi:apple-keyboard-control$$ }
+          - C
+          - { t: N, h: $$mdi:apple-keyboard-shift$$ }
+          - T
+          - K
+          - { t: ",", s: "?" }
+          - A
+          - { t: E, h: $$mdi:apple-keyboard-shift$$ }
+          - I
+          - { t: M, h: $$mdi:apple-keyboard-control$$ }
+          - { t: ")", s: ">" }
+        - [{ t: "[", s: "{" }, F, P, L, D, V, { t: "=", s: "+" }, U, O, Y, Th, { t: "]", s: "}" }]
+        - { t: Qu, h: q }
+        - { t: R, h: Sym }
+        - { t: $$mdi:keyboard-esc$$, h: $$mdi:apple-keyboard-option$$ }
+        - { t: _, s: "-" }
+        - { t: $$mdi:keyboard-space$$, h: Nav }
         - { t: "'", s: "’" }
-    # Nav:
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           $$mdi:brightness-7$$,
-    #           $$mdi:arrow-collapse-down$$,
-    #           $$mdi:chevron-up$$,
-    #           $$mdi:arrow-collapse-up$$,
-    #           $$mdi:brightness-5$$,
-    #           $$mdi:volume-plus$$,
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           $$mdi:linux$$,
-    #           $$mdi:apple-keyboard-option$$,
-    #           $$mdi:apple-keyboard-shift$$,
-    #           $$mdi:apple-keyboard-control$$,
-    #           { t: ▽, type: trans },
-    #           ⇱,
-    #           $$mdi:chevron-left$$,
-    #           $$mdi:chevron-down$$,
-    #           $$mdi:chevron-right$$,
-    #           ⇲,
-    #           $$mdi:volume-minus$$,
-    #       ]
-    #     - [
-    #           ÷,
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           $$mdi:skip-previous$$,
-    #           $$mdi:play$$,
-    #           $$mdi:skip-next$$,
-    #           $$mdi:stop$$,
-    #           $$mdi:volume-mute$$,
-    #       ]
-    #     - { t: ▽, type: trans }
-    #     - $$mdi:apple-keyboard-option$$
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: NAV, type: ghost }
-    #     - { t: ▽, type: trans }
-    # Sym:
-    #     - [
-    #           "\\",
-    #           "'",
-    #           "|",
-    #           "&",
-    #           "%",
-    #           { t: ▽, type: trans },
-    #           "±",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "~",
-    #           "!",
-    #           "°",
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           6,
-    #           4,
-    #           0,
-    #           2,
-    #           "-",
-    #           { t: ▽, type: trans },
-    #           3,
-    #           1,
-    #           5,
-    #           7,
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           "€",
-    #           "^",
-    #           "$",
-    #           8,
-    #           "+",
-    #           { t: ▽, type: trans },
-    #           9,
-    #           ";",
-    #           "…",
-    #           "µ",
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - { t: ▽, type: trans }
-    #     - { t: SYM, type: ghost }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: NNBSP, s: NBSP }
-    #     - "Lock"
-    # En:
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: "’", s: "”" },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: "‘", s: "“" },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: "’", s: "”" },
-    #       ]
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: "-", s: "–" }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    # Se:
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: "’", s: "”" },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "Ä",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           "”",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "Å",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "”",
-    #       ]
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: "-", s: "–" }
-    #     - { t: ▽, type: trans }
-    #     - "Ö"
-    # Fr:
-    #     - [
-    #           { t: ▽, type: trans },
-    #           "Ç",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "É",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           $$mdi:star$$,
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           "«",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "À",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "»",
-    #       ]
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: "-", s: "–" }
-    #     - { t: ▽, type: trans }
-    #     - "’"
-    # FrMagic:
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "´",
-    #           { t: ▽, type: trans },
-    #           "¨",
-    #           { t: ▽, type: trans },
-    #           "·",
-    #           "È",
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           "¸",
-    #           "~",
-    #           "`",
-    #           "^",
-    #           K,
-    #           { t: ▽, type: trans },
-    #           Â,
-    #           Ê,
-    #           Î,
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - [
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           { t: ▽, type: trans },
-    #           "Û",
-    #           "Ô",
-    #           "Où",
-    #           "Œ",
-    #           { t: ▽, type: trans },
-    #       ]
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-    #     - { t: ▽, type: trans }
-# combos:
-#     - { p: [6, 7], k: $$mdi:monitor-screenshot$$, l: ["Base"] }
-#     - { p: [5, 6], k: BOOT, a: top, l: ["Base"] }
-#     - { p: [19, 21], k: $$mdi:keyboard-return$$, a: top, l: ["Base"] }
-#     - { p: [12, 23], k: Caps Wrd, a: top, l: ["Base"] }
-#     - { p: [1, 2], k: $$mdi:keyboard-tab-reverse$$, l: ["Base"] }
-#     - { p: [2, 3], k: $$mdi:keyboard-tab$$, l: ["Base"] }
-#     - { p: [8, 9], k: $$mdi:backspace-outline$$, l: ["Base"] }
-#     - { p: [9, 10], k: $$mdi:backspace-reverse-outline$$, l: ["Base"] }
+    EN:
+        - [▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽]
+        - [▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽]
+        - [{ t: "‘", s: "“" }, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, { t: "’", s: "”" }]
+        - { t: Qu, h: "qu key" }
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - { t: "’", s: "”" }
+    SE:
+        - [▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, { t: Ä, h: 2x Æ }, ▽, ▽, ▽]
+        - [▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽, ▽]
+        - [{ t: "”" }, ▽, ▽, ▽, ▽, ▽, Å, ▽, ▽, ▽, { t: Ö, h: 2x Ø }, { t: "”" }]
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - { t: "’", s: "”" }
+    FR:
+        - [▽, ▽, Ç, ▽, ▽, ▽, ▽, ▽, É, ▽, ▽, ▽]
+        - [▽, ▽, ▽, ▽, ▽, { t: $$mdi:star$$, h: FrSym }, ▽, ▽, ▽, ▽, ▽, ▽]
+        - [{ t: "«", s: "“" }, ▽, ▽, ▽, ▽, ▽, À, ▽, ▽, ▽, È, { t: "»", s: "”" }]
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - { t: "’", s: "”" }
+    NumSym:
+        - [cps, "\\", "|", "&", "%", ▽, ▽, ▽, "/", "~", { t: µ, h: Greek }, { t: "°", s: "¿" }]
+        - [▽, "6", "4", { t: "0", h: $$mdi:apple-keyboard-shift$$ }, "2", "–", ▽, "3", { t: "1", h: $$mdi:apple-keyboard-shift$$ }, "5", "7", ▽]
+        - [▽, "^", { t: €, h: 2x £ }, "§", "8", "$", ▽, "9", { t: "…", s: "·" }, { t: "‽", s: "·" }, þ, ▽]
+        - ▽
+        - { t: Sym, type: held }
+        - ▽
+        - ▽
+        - { t: "⍽", s: nbsp, h: narrow }
+        - Lock
+    Nav:
+        - [F1, F2, F3, F4, F5, F6, $$mdi:brightness-5$$, $$mdi:arrow-collapse-up$$, $$mdi:chevron-up$$, $$mdi:arrow-collapse-down$$, $$mdi:brightness-7$$, $$mdi:volume-plus$$]
+        - - ▽
+          - { t: $$mdi:apple-keyboard-control$$, h: OS }
+          - $$mdi:linux$$
+          - { t: $$mdi:apple-keyboard-shift$$, h: OS }
+          - { t: $$mdi:apple-keyboard-option$$, h: OS }
+          - ▽
+          - Home
+          - $$mdi:chevron-left$$
+          - $$mdi:chevron-down$$
+          - $$mdi:chevron-right$$
+          - End
+          - $$mdi:volume-minus$$
+        - [F7, F8, F9, F10, F11, F12, ▽, $$mdi:skip-previous$$, $$mdi:play-pause$$, $$mdi:skip-next$$, $$mdi:stop$$, $$mdi:volume-mute$$]
+        - { t: q, h: plain }
+        - ▽
+        - ▽
+        - ▽
+        - { t: Nav, type: held }
+        - ▽
+    FrSym:
+        - [▽, ▽, W, { t: "´", h: dead }, ▽, { t: "¨", h: dead }, ▽, "·", È, ▽, ▽, ▽]
+        - [▽, { t: "ˇ", h: dead }, { t: "~", h: dead }, { t: "`", h: $$mdi:apple-keyboard-shift$$ }, { t: "^", h: dead }, K, ▽, Â, Ê, Î, ▽, ▽]
+        - [▽, ▽, ▽, ▽, ▽, ▽, Ù, Û, Ô, Où, Œ, ▽]
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+        - ▽
+combos:
+    - { p: [14, 16], k: $$mdi:keyboard-tab$$, l: [Base] }
+    - { p: [19, 21], k: $$mdi:keyboard-return$$, l: [Base] }
+    - { p: [8, 9], k: $$mdi:backspace-outline$$, l: [Base, SE, FR, NumSym] }
+    - { p: [9, 10], k: Del, l: [Base] }
+    - { p: [6, 7], k: $$mdi:monitor-screenshot$$, l: [Base] }
+    - { p: [5, 6], k: Boot, l: [Base] }
+    - { p: [18, 30], k: Sleep, l: [Base] }
+    - { p: [12, 23], k: Caps Word, l: [Base], draw_separate: true }
+    - { p: [0, 11], k: Reboot, l: [Base], draw_separate: true }
+    - { p: [15, 20], k: EN, l: [Base], draw_separate: true }
+    - { p: [13, 20], k: SE, l: [Base], draw_separate: true }
+    - { p: [25, 37], k: FR, l: [Base], draw_separate: true }
+    - { p: [26, 27, 28], k: Base, l: [EN, SE, FR] }
 draw_config:
-    # glyph_tap_size: 18
-
-    # glyph_tl_size: 18
     dark_mode: false
-    # separate_combo_diagrams: true
     key_h: 80
-    svg_style: |
+    svg_extra_style: |
         /* Key Background: Beige fill, no wireframe stroke */
         rect.key, path.key {
           fill: #f4f0ea;
@@ -379,13 +125,17 @@ draw_config:
         /* Split/Combo outlines */
         path.combo, path.outline { stroke: #d8d3cc; stroke-width: 2px; }
 
+        /* Keep the accents over the key fill above: the keys of a combo in
+           its own diagram, and the key held to reach a layer. */
+        rect.combo-separate { fill: #d8e2ee; }
+        rect.held, rect.combo.held { fill: #f1d9d9; }
+
         /* Default Text Color: Dark Grey (softer than black) */
         text {
           font-family: "ProximaNovaSoft";
           fill: #5c6166;
         }
 
-    svg_extra_style: |
         /* --- CENTER (Tap) --- */
         text.t, text.tap {
           font-size: 14px;
@@ -424,42 +174,3 @@ draw_config:
           text-anchor: end;      /* Align Right */
           transform: translate(20px, 15px);
         }
-    #     /* Center Tap: Big and Bold */
-    #     text.tap {
-    #       font-size: 16px;
-    #       font-weight: 800;
-    #     }
-    #
-    #     /* Top-Left Corner (mapped to 'shifted') */
-    #     text.shifted {
-    #       text-anchor: start;
-    #       transform: translate(-18px, -14px);
-    #       font-size: 10px;
-    #       fill: #bf616a; /* Red for symbols */
-    #     }
-    #
-    #     /* Top-Right Corner (mapped to 'right') */
-    #     text.right {
-    #       text-anchor: end;
-    #       transform: translate(18px, -14px);
-    #       font-size: 10px;
-    #       fill: #a3be8c; /* Green for numbers */
-    #     }
-    #
-    #     /* Bottom-Left Corner (mapped to 'left') */
-    #     text.left {
-    #       text-anchor: start;
-    #       transform: translate(-18px, 14px);
-    #       font-size: 9px;
-    #       font-weight: bold;
-    #       fill: #d08770; /* Orange for function keys */
-    #     }
-    #
-    #     /* Bottom-Right Corner (mapped to 'hold') */
-    #     text.hold {
-    #       text-anchor: end;
-    #       transform: translate(18px, 14px);
-    #       font-size: 9px;
-    #       font-weight: bold;
-    #       fill: #5e81ac; /* Blue for Mods */
-    #     }
