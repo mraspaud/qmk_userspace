@@ -53,7 +53,7 @@ layers:
               "Th",
               { t: "]", s: "}" },
           ]
-        - Q
+        - { t: Qu, h: q }
         - { h: SYM, t: R }
         - { h: $$mdi:apple-keyboard-option$$, t: $$mdi:keyboard-esc$$ }
         - [{ t: "_", s: "-" }]

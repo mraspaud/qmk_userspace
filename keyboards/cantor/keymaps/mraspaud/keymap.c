@@ -2,12 +2,27 @@
 // SPDX-License-Identifier: GPL-2.0
 #include QMK_KEYBOARD_H
 #include "keymap_extras/keymap_eurkey.h"
+// The q thumb (TH_Q) is a tap-hold key, like the home-row mods, with the same
+// settings (tapping term, permissive and chordal hold, flow tap):
+//   - tap: q, and if the next key is a vowel it gets a 'u' in front of it
+//     ("qua", "que", "qu'il"); anything else cancels it ("sql", ":wq", "cinq");
+//   - hold: a plain q that never adds a u (Qatar, qemu, :qa, rpm -qa, vim's qa
+//     macro), with or without releasing it before the vowel;
+//   - tap then hold: repeats q.
+// The q on L_NAV is plain too. L_EN has an explicit qu key (DI_QU) instead.
+//
+// Any key other than a vowel cancels the u (so :q then Enter is safe). A q
+// with Ctrl, Alt or GUI is a shortcut and never waits for one. QU_TIMEOUT is
+// only a safety net for a q followed by no key at all in that context: q
+// quitting less, man or git log, or a mouse click after "cinq". The keyboard
+// cannot see those, so after this long the pending u is dropped. Not much
+// shorter: a capital "Qu" (Shift chord) is slower to type.
 #define QU_TIMEOUT 1000
-static uint16_t q_timer = 0;
-// Set after typing ':' or '-' until the end of the word, so that vim commands
-// like :qa or :wqa, and command-line options like rpm -qa, don't get the
-// automatic 'u' after 'q'.
-static bool in_colon_cmd = false;
+// LT(0, ...) is only used for its tap-hold handling: the hold is done in
+// process_record_user and never switches layers.
+#define TH_Q LT(0, KC_Q)
+static bool q_pending = false;
+static uint16_t q_time = 0;
 static uint16_t last_keycode_time = 0;
 static uint16_t sym_layer_timer = 0;
 
@@ -209,25 +224,7 @@ bool caps_word_press_user(uint16_t keycode) {
     }
 }
 
-bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
-    // Shift + _ is turned into '-' by Custom Shift Keys, which runs before
-    // process_record_user and consumes the event, so '-' is caught here.
-    if (record->event.pressed && keycode == KC_UNDS &&
-        (is_shift_pressed(record) || (get_weak_mods() & MOD_MASK_SHIFT))) {
-        in_colon_cmd = true;
-    }
-    return true;
-}
-
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-    // Check if the 'qu' timer is currently active
-    if (q_timer != 0) {
-        // If more time has passed than our timeout, cancel the 'qu' action
-        if (timer_elapsed(q_timer) > QU_TIMEOUT) {
-            q_timer = 0;
-        }
-    }
-
     switch (keycode) {
         case CKC_TLD:
             // Send tilde directly. This is to avoid having ~/ become ~* (the shift in tilde bleeds into / otherwise).
@@ -261,7 +258,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             }
             break;
         case DI_QU:
-            // Explicit "qu" for L_EN, instead of the deferred u of KC_Q.
+            // Explicit "qu" for L_EN, instead of the deferred u of TH_Q.
             if (record->event.pressed) {
                 if (is_caps_word_on()) {
                     SEND_STRING("QU");
@@ -274,13 +271,34 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 // key release
             }
             break;
-        case KC_Q:
-            if (record->event.pressed) {
-                // L_EN has an explicit qu key (DI_QU), so its q stays plain
-                // (Iraq, FAQ, Qatar).
-                if (!in_colon_cmd && !IS_LAYER_ON(L_EN)) {
-                    q_timer = timer_read();
+        case TH_Q:
+            if (record->tap.count) {
+                // Tap, or tap then hold (QMK then holds q, so it repeats).
+                if (record->event.pressed) {
+                    // With Ctrl, Alt (AltGr too) or GUI, q is a shortcut
+                    // (Ctrl-Q closing a window) or another character, not the
+                    // start of "qu": it must not leave a u waiting.
+                    const uint8_t mods = get_mods() | get_oneshot_mods() | get_weak_mods();
+                    q_pending = !(mods & (MOD_MASK_CTRL | MOD_MASK_ALT | MOD_MASK_GUI));
+                    q_time = record->event.time;
                 }
+                return true;  // QMK sends the q.
+            }
+            // Hold: a plain q. Caps Word ignores held tap-hold keys, so
+            // capitalise it here.
+            if (record->event.pressed) {
+                q_pending = false;
+                if (is_caps_word_on()) {
+                    tap_code16(S(KC_Q));
+                } else {
+                    tap_code(KC_Q);
+                }
+            }
+            return false;  // No layer change.
+        case KC_Q:
+            // The q on L_NAV: plain.
+            if (record->event.pressed) {
+                q_pending = false;
             }
             break;
         case KC_A:
@@ -296,8 +314,9 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         case EU_QUOT:
         case EU_RSQU:
             if (record->event.pressed) {
-                if (q_timer != 0) {
-                    q_timer = 0;
+                const bool add_u = q_pending && TIMER_DIFF_16(record->event.time, q_time) <= QU_TIMEOUT;
+                q_pending = false;
+                if (add_u) {
                     if (is_caps_word_on()) {
                         SEND_STRING("U");
                     } else {
@@ -310,23 +329,11 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             break;
         default:
             if (record->event.pressed) {
-                q_timer = 0;
+                q_pending = false;
             }
             break;
     }
     if (record->event.pressed) {
-        switch (keycode) {
-            case EU_COLN:
-                in_colon_cmd = true;
-                break;
-            case LT_SPC:
-            case KC_SPC:
-            case KC_ENT:
-            case MT_ESC:
-            case KC_ESC:
-                in_colon_cmd = false;
-                break;
-        }
         // Correcting with backspace is not typing: it is usually what happens
         // just before toggling a layer, so it must not delay the layer combos.
         switch (keycode) {
@@ -415,12 +422,14 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
       *               └───┤ R ├───┐   ┌───┤   ├───┘
       *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Qu: tap for q, which gets a u before a following vowel; hold for a
+      * plain q (Qatar, :qa); tap then hold to repeat q.
       */
     [L_BASE] = LAYOUT_split_3x6_3(
         KC_Z,    KC_B,    KC_W,    KC_H,    KC_G,    EU_DQUO,                                      EU_COLN, KC_DOT,  KC_SLSH, KC_J,    KC_X,    EU_AT,
         KC_LPRN, MT_S,    KC_C,    MT_N,    KC_T,    KC_K,                                         KC_COMM, KC_A,    MT_E,    KC_I,    MT_M,    KC_RPRN,
         KC_LBRC, KC_F,    KC_P,    KC_L,    KC_D,    KC_V,                                         KC_EQL,  KC_U,    KC_O,    KC_Y,    DI_TH,   KC_RBRC,
-                                            KC_Q,   LT_R,  MT_ESC,                       KC_UNDS, LT_SPC,  EU_QUOT
+                                            TH_Q,   LT_R,  MT_ESC,                       KC_UNDS, LT_SPC,  EU_QUOT
     ),
      /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
@@ -435,8 +444,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
       *               └───┤ R ├───┐   ┌───┤   ├───┘
       *                   └───┤Esc│   │ - ├───┘
       *                       └───┘   └───┘
-      * Qu here is DI_QU: an explicit "qu" (no deferred u). Plain q is on the
-      * L_NAV left thumb (hold Space + Qu), and never gets a deferred u on L_EN.
+      * Qu here is DI_QU: an explicit "qu", not the tap-hold q of L_BASE. For a
+      * plain q, hold Space + Qu (the q on L_NAV).
       */
     [L_EN] = LAYOUT_split_3x6_3(
         _______, _______, _______, _______, _______, _______,                                      _______, _______, _______, _______, _______,  _______,
@@ -517,6 +526,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
       *               └───┤Alt├───┐   ┌───┤   ├───┘
       *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Q here is the plain q: it never adds a u (Qatar, :qa, rpm -qa).
       */
     [L_NAV] = LAYOUT_split_3x6_3(
         KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,                                        KC_BRID, KC_PGUP, KC_UP,   KC_PGDN, KC_BRIU, KC_VOLU,
