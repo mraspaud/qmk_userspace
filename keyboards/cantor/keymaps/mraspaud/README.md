@@ -13,7 +13,12 @@ The lighting is only built when `RGBLIGHT_ENABLE` is set, i.e. on the Pro.
 
 ## Layout
 
-The layer diagrams are in `keymap.c`, above each layer. The layers are:
+![Keymap: all layers and combos](keymap.svg)
+
+`keymap.svg` is drawn with [keymap-drawer](https://github.com/caksoylar/keymap-drawer)
+from `thornium.yaml`, which describes `keymap.c` by hand: after changing the
+keymap, update `thornium.yaml` and redraw with `keymap draw thornium.yaml > keymap.svg`.
+The same layers are also drawn as text above each layer in `keymap.c`.
 
 | Layer | Reached with | Content |
 |---|---|---|
