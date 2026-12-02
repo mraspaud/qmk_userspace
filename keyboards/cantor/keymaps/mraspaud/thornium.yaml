@@ -89,7 +89,7 @@ layers:
         - { t: Nav, type: held }
         - ▽
     FrSym:
-        - [▽, ▽, W, { t: "´", h: dead }, ▽, { t: "¨", h: dead }, ▽, Á, È, ▽, ▽, ▽]
+        - [▽, ▽, W, { t: "´", h: dead }, ▽, { t: "¨", h: dead }, ▽, "·", È, ▽, ▽, ▽]
         - [▽, { t: "ˇ", h: dead }, { t: "~", h: dead }, { t: "`", h: $$mdi:apple-keyboard-shift$$ }, { t: "^", h: dead }, K, ▽, Â, Ê, Î, ▽, ▽]
         - [▽, ▽, ▽, ▽, ▽, ▽, Ù, Û, Ô, Où, Œ, ▽]
         - ▽

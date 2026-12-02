@@ -474,7 +474,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
      /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
-      * │ Z │ B │ W │ ´ │ G │ ¨ │       │ : │ Á │ È │ J │ X │ @ │
+      * │ Z │ B │ W │ ´ │ G │ ¨ │       │ : │ · │ È │ J │ X │ @ │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
       * │ ( │ ˇ │ ~ │ ` │ ^ │ K │       │ , │ Â │ Ê │ Î │ M │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
@@ -488,7 +488,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
       * One-shot, from Mg on L_FR. ´ ¨ ˇ ~ ` ^: dead keys (hold ` for Shift).
       */
     [L_FRSYM] = LAYOUT_split_3x6_3(
-        _______, _______, KC_W,    EU_ACUT, _______, EU_DIAE,                     _______, EU_AACU, EU_EGRV, _______, _______, _______,
+        _______, _______, KC_W,    EU_ACUT, _______, EU_DIAE,                     _______, EU_MDDT, EU_EGRV, _______, _______, _______,
         _______, EU_CARN, EU_DTIL, MT_DGRV, EU_DCIR, KC_K,                        _______, U_ACRC,  U_ECRC,  U_ICRC,  _______, _______,
         _______, _______, _______, _______, _______, _______,                     EU_UGRV, U_UCRC,  U_OCRC,  CKC_OU,  EU_OE,   _______,
                                    _______, _______, _______,                     _______, _______, _______

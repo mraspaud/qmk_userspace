@@ -28,7 +28,7 @@ The same layers are also drawn as text above each layer in `keymap.c`.
 | `L_FR` | combo F + R | Ç, É, À, È, « », one-shot `L_FRSYM` |
 | `L_NUMSYM` | hold R | Numbers and symbols, layer lock |
 | `L_NAV` | hold Space | Arrows, F-keys, media, one-shot mods, plain q |
-| `L_FRSYM` | one-shot, from `L_FR` | French accents (â ê î ô û, où, œ) |
+| `L_FRSYM` | one-shot, from `L_FR` | French accents (â ê î ô û, où, œ), · |
 
 The language-layer combos only fire when the keyboard has been idle for
 250 ms, so rolls like "en" or "se" inside words never switch layers.

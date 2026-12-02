@@ -1451,7 +1451,7 @@ text.br {
 </g>
 <g transform="translate(760, 50)" class="key keypos-7">
 <rect rx="6" ry="6" x="-38" y="-38" width="76" height="76" class="key"/>
-<text x="0" y="0" class="key tap">Á</text>
+<text x="0" y="0" class="key tap">·</text>
 </g>
 <g transform="translate(840, 40)" class="key keypos-8">
 <rect rx="6" ry="6" x="-38" y="-38" width="76" height="76" class="key"/>
