@@ -1,59 +1,62 @@
-# QMK Userspace
+# mraspaud's QMK userspace
 
-This is a template repository which allows for an external set of QMK keymaps to be defined and compiled. This is useful for users who want to maintain their own keymaps without having to fork the [main QMK repository](https://github.com/qmk/qmk_firmware). You must still fork the main QMK repository if writing firmware for a *new* keyboard.
+QMK userspace (an external keymap folder, forked from
+[qmk/qmk_userspace](https://github.com/qmk/qmk_userspace)) for two split
+keyboards sharing one keymap:
 
-## Howto configure your build targets
+- **Classic Cantor** (diepala): STM32F401 Black Pill, no LEDs. Upstream QMK
+  target `cantor`.
+- **Cantor Pro MX v3** (42keebs): RP2040 with the Shore lighting. Targets
+  `42keebs/cantor_pro/v3/left` and `.../right`, which are not in upstream QMK:
+  build them from a QMK tree that has them, such as
+  [piit79/vial-qmk](https://github.com/piit79/vial-qmk).
 
-1. Run the normal `qmk setup` procedure if you haven't already done so -- see [QMK Docs](https://docs.qmk.fm/#/newbs) for details.
-1. Fork this repository
-1. Clone your fork to your local machine
-1. Enable userspace in QMK config using `qmk config user.overlay_dir="$(realpath qmk_userspace)"`
-1. Add a new keymap for your board using `qmk new-keymap`
-    * This will create a new keymap in the `keyboards` directory, in the same location that would normally be used in the main QMK repository. For example, if you wanted to add a keymap for the Planck, it will be created in `keyboards/planck/keymaps/<your keymap name>`
-    * You can also create a new keymap using `qmk new-keymap -kb <your_keyboard> -km <your_keymap>`
-    * Alternatively, add your keymap manually by placing it in the location specified above.
-    * `layouts/<layout name>/<your keymap name>/keymap.*` is also supported if you prefer the layout system
-1. Add your keymap(s) to the build by running `qmk userspace-add -kb <your_keyboard> -km <your_keymap>`
-    * This will automatically update your `qmk.json` file
-    * Corresponding `qmk userspace-remove -kb <your_keyboard> -km <your_keymap>` will delete it
-    * Listing the build targets can be done with `qmk userspace-list`
-1. Commit your changes
+The keymap, its layers and its features are described in
+[`keyboards/cantor/keymaps/mraspaud/README.md`](keyboards/cantor/keymaps/mraspaud/README.md).
+`keyboards/42keebs/cantor_pro/keymaps/mraspaud` is a symlink to it.
 
-## Howto build with GitHub
+## Setup
 
-1. In the GitHub Actions tab, enable workflows
-1. Push your changes above to your forked GitHub repository
-1. Look at the GitHub Actions for a new actions run
-1. Wait for the actions run to complete
-1. Inspect the Releases tab on your repository for the latest firmware build
-
-## Howto build locally
-
-1. Run the normal `qmk setup` procedure if you haven't already done so -- see [QMK Docs](https://docs.qmk.fm/#/newbs) for details.
-1. Fork this repository
-1. Clone your fork to your local machine
-1. `cd` into this repository's clone directory
-1. Set global userspace path: `qmk config user.overlay_dir="$(realpath .)"` -- you MUST be located in the cloned userspace location for this to work correctly
-    * This will be automatically detected if you've `cd`ed into your userspace repository, but the above makes your userspace available regardless of your shell location.
-1. Compile normally: `qmk compile -kb your_keyboard -km your_keymap` or `make your_keyboard:your_keymap`
-
-Alternatively, if you configured your build targets above, you can use `qmk userspace-compile` to build all of your userspace targets at once.
-
-## Extra info
-
-If you wish to point GitHub actions to a different repository, a different branch, or even a different keymap name, you can modify `.github/workflows/build_binaries.yml` to suit your needs.
-
-To override the `build` job, you can change the following parameters to use a different QMK repository or branch:
-```
-    with:
-      qmk_repo: qmk/qmk_firmware
-      qmk_ref: master
+```sh
+git clone --recurse-submodules https://github.com/mraspaud/qmk_userspace.git
+qmk config user.overlay_dir="$(realpath qmk_userspace)"
 ```
 
-If you wish to manually manage `qmk_firmware` using git within the userspace repository, you can add `qmk_firmware` as a submodule in the userspace directory instead. GitHub Actions will automatically use the submodule at the pinned revision if it exists, otherwise it will use the default latest revision of `qmk_firmware` from the main repository.
+The `modules/getreuer` submodule provides Custom Shift Keys; in an existing
+clone, fetch it with `git submodule update --init`. The classic Cantor also
+needs `dfu-util` for flashing.
 
-This can also be used to control which fork is used, though only upstream `qmk_firmware` will have support for external userspace until other manufacturers update their forks.
+## Flashing
 
-1. (First time only) `git submodule add https://github.com/qmk/qmk_firmware.git`
-1. (To update) `git submodule update --init --recursive`
-1. Commit your changes to your userspace repository
+Flash each half with its own target: the split targets store the side in
+the half's EEPROM, which lets either half be the one plugged into USB. Plug
+only the half you flash into USB (the TRRS cable can stay connected), and put
+it in its bootloader once the command waits for it (see below).
+
+Classic Cantor, with upstream QMK as `qmk config user.qmk_home`:
+
+```sh
+qmk flash -kb cantor -km mraspaud -bl dfu-util-split-left
+qmk flash -kb cantor -km mraspaud -bl dfu-util-split-right
+```
+
+Cantor Pro, run from inside the QMK tree that has the board (here
+`~/vial-qmk`, adjust the path): `qmk` then uses that tree rather than
+`user.qmk_home`, and still finds this keymap through `user.overlay_dir`.
+
+```sh
+cd ~/vial-qmk
+qmk flash -kb 42keebs/cantor_pro/v3/left -km mraspaud -bl uf2-split-left
+qmk flash -kb 42keebs/cantor_pro/v3/right -km mraspaud -bl uf2-split-right
+```
+
+Always flash the physical left half with the left target and the right half
+with the right one.
+
+To enter the bootloader on the half plugged into USB:
+
+- **Bootmagic:** hold its outer top key (top-left on the left half, top-right
+  on the right half) while plugging in the USB cable, until flashing starts.
+- **Combo:** " + : (`QK_BOOT`).
+- **Cantor Pro:** double-tap the reset button.
+- **Classic Cantor:** hold BOOT0, tap NRST, release BOOT0.

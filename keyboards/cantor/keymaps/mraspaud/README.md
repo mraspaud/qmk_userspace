@@ -49,37 +49,13 @@ Keys worth knowing:
 
 ## Building and flashing
 
-Each half stores which side it is in its EEPROM (`EE_HANDS`), so flash each
-half with its own split target. Either half can then be the one plugged into
-USB.
+The commands for both keyboards, and how to enter the bootloader, are in the
+[userspace README](../../../../README.md#flashing).
 
-Classic Cantor (needs `dfu-util`):
-
-```sh
-qmk flash -kb cantor -km mraspaud -bl dfu-util-split-left
-qmk flash -kb cantor -km mraspaud -bl dfu-util-split-right
-```
-
-Cantor Pro, from a QMK tree that has the board:
-
-```sh
-qmk flash -kb 42keebs/cantor_pro/v3/left -km mraspaud -bl uf2-split-left
-qmk flash -kb 42keebs/cantor_pro/v3/right -km mraspaud -bl uf2-split-right
-```
-
-Always flash the physical left half with the left target and the right half
-with the right one: the Pro's reversible PCB swaps pins between halves. Only
-connect or disconnect the TRRS cable with the keyboard unplugged.
-
-To enter the bootloader:
-
-- **Bootmagic:** hold the outer top key of the half plugged into USB (top-left
-  on the left half, top-right on the right half) while plugging it in, and
-  keep holding until flashing starts. This erases that half's EEPROM; the
-  split targets above write the side back on boot.
-- **Combo:** " + : (`QK_BOOT`), on the half plugged into USB.
-- **Cantor Pro:** double-tap the reset button. **Classic Cantor:** hold BOOT0,
-  tap NRST, release BOOT0.
+Each half stores which side it is in its EEPROM (`EE_HANDS`), written at boot
+by firmware built with the `*-split-left` / `*-split-right` targets. Bootmagic
+erases that EEPROM, and the side is written back on the next boot, as long as
+the half runs firmware built with its split target.
 
 ## Split: cold boot, docking and wake-up
 
