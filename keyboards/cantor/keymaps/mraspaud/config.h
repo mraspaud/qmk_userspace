@@ -4,6 +4,21 @@
 #undef SPLIT_HAND_PIN
 #define EE_HANDS
 
+// Bootmagic: hold the outer top key of the half plugged into USB while
+// plugging it in to enter the bootloader. Set per half: the Cantor Pro board
+// only sets 4,5 (right half), so its left half had no bootmagic key. The key
+// is read once that half's USB is up (after the split master election).
+// Bootmagic also erases that half's EEPROM, including its handedness: firmware
+// flashed with the *-split-left/right targets writes it back on boot.
+#undef BOOTMAGIC_ROW
+#undef BOOTMAGIC_COLUMN
+#undef BOOTMAGIC_ROW_RIGHT
+#undef BOOTMAGIC_COLUMN_RIGHT
+#define BOOTMAGIC_ROW 0
+#define BOOTMAGIC_COLUMN 0
+#define BOOTMAGIC_ROW_RIGHT 4
+#define BOOTMAGIC_COLUMN_RIGHT 5
+
 // Lighting (Shore), only on boards with LEDs (Cantor Pro, not the classic
 // Black Pill Cantor, which shares this keymap).
 #ifdef RGBLIGHT_ENABLE
