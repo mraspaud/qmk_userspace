@@ -155,3 +155,30 @@ gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function \
 It checks unconfigured-USB darkness, arrival, nonzero normal lighting,
 frame throttling, top-layer response and going dark on suspend. It does NOT
 simulate serial transport timings or verify the real QMK fork.
+
+## Cold boot: split master election (`split_role.h`)
+
+QMK's `SPLIT_USB_DETECT` gives each half `SPLIT_USB_TIMEOUT` to see an
+enumerated USB host. On a slow cold boot the USB half misses it, both halves
+become secondary, and the keyboard is dead until replugged. A long timeout
+fixes that but makes the secondary always wait the whole timeout.
+
+`split_role.h` replaces QMK's weak `is_keyboard_master_impl()`. Each half waits
+(without timeout by default) until either its USB is enumerated (it is master)
+or it sees the master's serial traffic on the split line (it is secondary, and
+starts about 50 ms after the master, or within ~1.5 s if the master was
+already running). No extra protocol. `SPLIT_USB_TIMEOUT` is not used.
+
+Only master attempts count: an edge counts after 5 ms of quiet (contact bounce
+and glitch bursts count once), and the count restarts after 700 ms without an
+edge, so isolated glitches never add up. `SPLIT_WATCHDOG_ENABLE` is kept as a
+safety net: it reboots a half that elected itself secondary but never hears
+from a master. It never fires on a correct secondary.
+
+Host test of the election logic:
+
+```sh
+gcc -std=gnu11 -Wall -Wextra -Werror -I. -Itests/stubs \
+  tests/split_role_test.c -o /tmp/split_role_test
+/tmp/split_role_test
+```
