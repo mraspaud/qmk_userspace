@@ -2,6 +2,17 @@
 // SPDX-License-Identifier: GPL-2.0
 #include QMK_KEYBOARD_H
 #include "keymap_extras/keymap_eurkey.h"
+
+enum layers {
+    L_BASE = 0,
+    L_EN,
+    L_SE,
+    L_FR,
+    L_NUMSYM,
+    L_NAV,
+    L_FRSYM,
+};
+
 // The q thumb (TH_Q) is a tap-hold key, like the home-row mods, with the same
 // settings (tapping term, permissive and chordal hold, flow tap):
 //   - tap: q, and if the next key is a vowel it gets a 'u' in front of it
@@ -23,21 +34,9 @@
 #define TH_Q LT(0, KC_Q)
 static bool q_pending = false;
 static uint16_t q_time = 0;
-static uint16_t last_keycode_time = 0;
-static uint16_t sym_layer_timer = 0;
 
-// Layers declarations
-enum {
-    L_BASE = 0,
-    L_EN,
-    L_TH,
-    L_SE,
-    L_FR,
-    L_NUMSYM,
-    L_NAV,
-    L_FRSYM,
-    L_FN,
-};
+// Time of the last typed key, for the layer combos (see combo_should_trigger).
+static uint16_t last_keycode_time = 0;
 
 // Shore lighting: persistent flag/coder palettes, OKLab morphing and
 // a spatial field spanning both halves. See shore_config.h for tuning.
@@ -50,6 +49,8 @@ enum {
 // the secondary half wait. Replaces QMK's SPLIT_USB_TIMEOUT detection.
 #include "split_role.h"
 
+// Characters EurKey has no key for, typed through the Linux Unicode input.
+// UP(x, y): x unshifted, y shifted.
 enum unicode_names {
     ACRC,
     AACRC,
@@ -61,39 +62,23 @@ enum unicode_names {
     OOCRC,
     UCRC,
     UUCRC,
-    NDASH,
-    MDASH,
-    MINUS,
-    HYPHEN,
+    INTERROBANG,
     MIDPOINT,
-    LANGL,
-    RANGL,
-    SEQL,
-    GEQL,
-    ITBG,
 };
 
 const uint32_t PROGMEM unicode_map[] = {
-    [ACRC] = 0x00E2,  // â
-    [AACRC] = 0x00C2,  // Â
-    [ECRC] = 0x00EA,  // ê
-    [EECRC] = 0x00CA,  // Ê
-    [ICRC] = 0x00EE,  // î
-    [IICRC] = 0x00CE,  // Î
-    [OCRC] = 0x00F4,  // ô
-    [OOCRC] = 0x00D4,  // Ô
-    [UCRC] = 0x00FB,  // û
-    [UUCRC] = 0x00DB,  // Û
-    [NDASH] = 0x2013,  // –
-    [MDASH] = 0x2014,  // —
-    [MINUS] = 0x2212,  // −
-    [HYPHEN] = 0x002D,  // -
-    [LANGL] = 0x27E8, // ⟨
-    [RANGL] = 0x27E9, // ⟩
-    [SEQL] = 0x2264, // ≤
-    [GEQL] = 0x2265, // ≥
-    [ITBG] = 0x203D, // ‽
-    [MIDPOINT] = 0x00B7, // ·
+    [ACRC] = 0x00E2,         // â
+    [AACRC] = 0x00C2,        // Â
+    [ECRC] = 0x00EA,         // ê
+    [EECRC] = 0x00CA,        // Ê
+    [ICRC] = 0x00EE,         // î
+    [IICRC] = 0x00CE,        // Î
+    [OCRC] = 0x00F4,         // ô
+    [OOCRC] = 0x00D4,        // Ô
+    [UCRC] = 0x00FB,         // û
+    [UUCRC] = 0x00DB,        // Û
+    [INTERROBANG] = 0x203D,  // ‽
+    [MIDPOINT] = 0x00B7,     // ·
 };
 
 #define U_ACRC UP(ACRC, AACRC)
@@ -101,12 +86,7 @@ const uint32_t PROGMEM unicode_map[] = {
 #define U_ICRC UP(ICRC, IICRC)
 #define U_OCRC UP(OCRC, OOCRC)
 #define U_UCRC UP(UCRC, UUCRC)
-#define U_DASH UP(NDASH, MDASH)
-#define U_HYPHEN UP(NDASH, HYPHEN)
-#define U_MINUS UP(MINUS, MDASH)
-#define U_LANGL UP(LANGL, SEQL)
-#define U_RANGL UP(RANGL, GEQL)
-#define U_BANGD UP(ITBG, MIDPOINT)
+#define U_BANGD UP(INTERROBANG, MIDPOINT)
 #define KC_PSMS S(EU_DGRK)
 #define MAGICFR OSL(L_FRSYM)
 
@@ -117,27 +97,22 @@ enum custom_keycodes {
     CKC_TLD,
 };
 
-// Tap Dance declarations
-enum {
+// Tap dances: tap once for the first character, twice for the second.
+enum tap_dances {
     TD_ADIA,
     TD_ODIA,
     TD_CURR,
-    TD_THRN,
 };
 
-// Tap Dance definitions
 tap_dance_action_t tap_dance_actions[] = {
-    // Tap once for Escape, twice for Caps Lock
-    [TD_ADIA] = ACTION_TAP_DANCE_DOUBLE(EU_ADIA, EU_AE),
-    [TD_ODIA] = ACTION_TAP_DANCE_DOUBLE(EU_ODIA, EU_OSTR),
-    [TD_CURR] = ACTION_TAP_DANCE_DOUBLE(EU_EURO, EU_PND),
-    // [TD_THRN] = ACTION_TAP_DANCE_DOUBLE(DI_TH, EU_THRN),
+    [TD_ADIA] = ACTION_TAP_DANCE_DOUBLE(EU_ADIA, EU_AE),    // ä, æ
+    [TD_ODIA] = ACTION_TAP_DANCE_DOUBLE(EU_ODIA, EU_OSTR),  // ö, ø
+    [TD_CURR] = ACTION_TAP_DANCE_DOUBLE(EU_EURO, EU_PND),   // €, £
 };
 
 #define SE_ODIA TD(TD_ODIA)
 #define SE_ADIA TD(TD_ADIA)
 #define SN_CURR TD(TD_CURR)
-// #define BA_THRN TD(TD_THRN)
 #define OS_LSFT OSM(MOD_LSFT)
 #define OS_LALT OSM(MOD_LALT)
 #define OS_LCTL OSM(MOD_LCTL)
@@ -154,53 +129,32 @@ tap_dance_action_t tap_dance_actions[] = {
 #define MT_1 LSFT_T(KC_1)
 #define MT_DGRV LSFT_T(EU_DGRV)
 
+// Shift held or one-shot Shift pending.
+static bool is_shift_pressed(void) {
+    return (get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT;
+}
 
-bool is_shift_pressed(keyrecord_t *record) {
-    const uint8_t saved_mods = get_mods();
-#ifndef NO_ACTION_ONESHOT
-    const uint8_t mods = saved_mods | get_oneshot_mods();
-#else
-    const uint8_t mods = saved_mods;
-#endif  // NO_ACTION_ONESHOT
-#if CUSTOM_SHIFT_KEYS_LAYER_MASK != 0
-    const uint8_t layer = read_source_layers_cache(record->event.key);
-#endif  // CUSTOM_SHIFT_KEYS_LAYER_MASK
-    if ((mods & MOD_MASK_SHIFT) != 0  // Shift is held.
-#if CUSTOM_SHIFT_KEYS_NEGMODS != 0
-        // Nothing in CUSTOM_SHIFT_KEYS_NEGMODS is held.
-        && (mods & (CUSTOM_SHIFT_KEYS_NEGMODS)) == 0
-#endif  // CUSTOM_SHIFT_KEYS_NEGMODS != 0
-#if CUSTOM_SHIFT_KEYS_LAYER_MASK != 0
-        // Pressed key is on a layer appearing in the layer mask.
-        && ((1 << layer) & (CUSTOM_SHIFT_KEYS_LAYER_MASK)) != 0
-#endif  // CUSTOM_SHIFT_KEYS_LAYER_MASK
-    ) {
-        return true;
+// Sends the string exactly as written: with Shift held, "Th" must not become
+// "TH". A pending one-shot Shift is used up; a held Shift is restored after.
+static void send_string_without_shift(const char *string) {
+    const uint8_t held_mods = get_mods();
+    del_weak_mods(MOD_MASK_SHIFT);
+    del_oneshot_mods(MOD_MASK_SHIFT);
+    unregister_mods(MOD_MASK_SHIFT);
+    send_string(string);
+    set_mods(held_mods);
+}
+
+// A two-letter key (th, qu): lower case, "Th" with Shift, "TH" in Caps Word.
+static void send_digraph(const char *lower, const char *title, const char *upper) {
+    if (is_caps_word_on()) {
+        send_string(upper);
+    } else if (is_shift_pressed()) {
+        send_string_without_shift(title);
     } else {
-        return false;
+        send_string(lower);
     }
 }
-
-void send_unshifted_string(const char *string) {
-    // Send a string without changing capitalisation.
-    const uint8_t saved_mods = get_mods();
-#ifndef NO_ACTION_ONESHOT
-    const uint8_t mods = saved_mods | get_weak_mods() | get_oneshot_mods();
-#else
-    const uint8_t mods = saved_mods | get_weak_mods();
-#endif  // NO_ACTION_ONESHOT
-
-    // cancel shift mods, press the key, and restore mods.
-    del_weak_mods(MOD_MASK_SHIFT);
-#ifndef NO_ACTION_ONESHOT
-    del_oneshot_mods(MOD_MASK_SHIFT);
-#endif  // NO_ACTION_ONESHOT
-    unregister_mods(MOD_MASK_SHIFT);
-    set_oneshot_mods(MOD_BIT(KC_LSFT));
-    SEND_STRING(string);
-    set_mods(mods);
-}
-
 
 bool caps_word_press_user(uint16_t keycode) {
     switch (keycode) {
@@ -227,48 +181,28 @@ bool caps_word_press_user(uint16_t keycode) {
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
         case CKC_TLD:
-            // Send tilde directly. This is to avoid having ~/ become ~* (the shift in tilde bleeds into / otherwise).
+            // Tilde as a single tap, so that the Shift inside it does not leak
+            // into the next key: ~/ must not become ~* (Shift / is *).
             if (record->event.pressed) {
                 tap_code16(EU_TILD);
             }
             return false;
         case CKC_OU:
+            // French "où" ("Où" with Shift).
             if (record->event.pressed) {
-                if (is_shift_pressed(record)) {
-                    SEND_STRING("O");
-                } else {
-                    SEND_STRING("o");
-                }
+                send_string_without_shift(is_shift_pressed() ? "O" : "o");
                 send_unicode_string("ù");
-            } else {
-                // when keycode QMKBEST is released
             }
             break;
         case DI_TH:
             if (record->event.pressed) {
-                if (is_caps_word_on()) {
-                    SEND_STRING("TH");
-                } else if (is_shift_pressed(record)) {
-                    send_unshifted_string("Th");
-                } else {
-                    SEND_STRING("th");
-                }
-            } else {
-                // key release
+                send_digraph("th", "Th", "TH");
             }
             break;
         case DI_QU:
             // Explicit "qu" for L_EN, instead of the deferred u of TH_Q.
             if (record->event.pressed) {
-                if (is_caps_word_on()) {
-                    SEND_STRING("QU");
-                } else if (is_shift_pressed(record)) {
-                    send_unshifted_string("Qu");
-                } else {
-                    SEND_STRING("qu");
-                }
-            } else {
-                // key release
+                send_digraph("qu", "Qu", "QU");
             }
             break;
         case TH_Q:
@@ -326,6 +260,8 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             }
             break;
         case MAGICFR:
+            // The one-shot French symbol layer comes between q and its vowel
+            // (q, MAGICFR, ê), so it must not cancel the u.
             break;
         default:
             if (record->event.pressed) {
@@ -334,8 +270,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             break;
     }
     if (record->event.pressed) {
-        // Correcting with backspace is not typing: it is usually what happens
-        // just before toggling a layer, so it must not delay the layer combos.
         switch (keycode) {
             case KC_BSPC:
             case KC_DEL:
@@ -345,25 +279,24 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 break;
         }
     }
-    // your code here
     return true;
 }
 
-uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t* record,
-                           uint16_t prev_keycode) {
+uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
     if (is_flow_tap_key(keycode) && is_flow_tap_key(prev_keycode)) {
         switch (keycode) {
             case MT_E:
             case MT_N:
             case LT_R:
             case LT_SPC:
-              return 0;  // Short timeout on these keys.
-
+                // No Flow Tap: Shift (E, N) and the layers (R, Space) must
+                // work even right after typing a letter.
+                return 0;
             default:
-              return FLOW_TAP_TERM;  // Longer timeout otherwise.
+                return FLOW_TAP_TERM;
         }
     }
-    return 0;  // Disable Flow Tap.
+    return 0;  // No Flow Tap after other keys.
 }
 
 #ifdef RGBLIGHT_ENABLE
@@ -372,32 +305,29 @@ void keyboard_post_init_user(void) {
 }
 #endif
 
-
- const custom_shift_key_t custom_shift_keys[] = {
-  {KC_DOT , KC_EXLM}, // Shift . is !
-  {KC_COMM, KC_QUES}, // Shift , is :
-  {KC_COLN, KC_SCLN}, // Shift : is ;
-  {EU_DQUO, EU_GRV }, // Shift " is `
-  {KC_UNDS, KC_MINS }, // Shift _ is -
-  {KC_LBRC, KC_LCBR }, // Shift [ is {
-  {KC_RBRC, KC_RCBR }, // Shift ] is }
-  {KC_LPRN, KC_LABK }, // Shift ( is <
-  {KC_RPRN, KC_RABK }, // Shift } is >
-  {KC_SLSH, EU_ASTR }, // Shift / is *
-  {EU_QUOT, EU_RSQU }, // Shift ' is ’
-  {KC_EQL, KC_PLUS}, // Shift = is +
-  {EU_AT, EU_HASH}, // Shift @ is #
-  {EU_RSQU, EU_RDQU}, // Shift ‘ is “
-  {EU_LSQU, EU_LDQU}, // Shift ’ is ”
-  {EU_RDAQ, EU_RDQU}, // Shift « is “
-  {EU_LDAQ, EU_LDQU}, // Shift » is ”
-  {EU_DEG, EU_IQUE}, // Shift ° is ¿
-  {CK_NNBS, CK_NBSP},
-  {KC_BSPC, KC_DELETE},
-  {EU_ELLP, EU_MDDT}, // Shift … is ·
-
+const custom_shift_key_t custom_shift_keys[] = {
+    {KC_DOT, KC_EXLM},    // Shift . is !
+    {KC_COMM, KC_QUES},   // Shift , is ?
+    {KC_COLN, KC_SCLN},   // Shift : is ;
+    {EU_DQUO, EU_GRV},    // Shift " is `
+    {KC_UNDS, KC_MINS},   // Shift _ is -
+    {KC_LBRC, KC_LCBR},   // Shift [ is {
+    {KC_RBRC, KC_RCBR},   // Shift ] is }
+    {KC_LPRN, KC_LABK},   // Shift ( is <
+    {KC_RPRN, KC_RABK},   // Shift ) is >
+    {KC_SLSH, EU_ASTR},   // Shift / is *
+    {EU_QUOT, EU_RSQU},   // Shift ' is ’
+    {KC_EQL, KC_PLUS},    // Shift = is +
+    {EU_AT, EU_HASH},     // Shift @ is #
+    {EU_LSQU, EU_LDQU},   // Shift ‘ is “
+    {EU_RSQU, EU_RDQU},   // Shift ’ is ”
+    {EU_LDAQ, EU_LDQU},   // Shift « is “
+    {EU_RDAQ, EU_RDQU},   // Shift » is ”
+    {EU_DEG, EU_IQUE},    // Shift ° is ¿
+    {CK_NNBS, CK_NBSP},   // Shift narrow no-break space is no-break space
+    {KC_BSPC, KC_DELETE}, // Shift Backspace is Delete
+    {EU_ELLP, EU_MDDT},   // Shift … is ·
 };
-
 
 const char chordal_hold_layout[MATRIX_ROWS][MATRIX_COLS] PROGMEM =
     LAYOUT_split_3x6_3(
@@ -415,21 +345,23 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
       * │ ( │ S │ C │ N │ T │ K │       │ , │ A │ E │ I │ M │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ [ │ F │ P │ L │ D │ V │       │ = │ U │ O │ Y │ þ │ ] │
+      * │ [ │ F │ P │ L │ D │ V │       │ = │ U │ O │ Y │Th │ ] │
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
-      *               │ Qu├───┐           ┌───┤ ' │
-      *               └───┤ R ├───┐   ┌───┤   ├───┘
+      *               │Qu ├───┐           ┌───┤ ' │
+      *               └───┤ R ├───┐   ┌───┤Spc├───┘
       *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Hold: S and M for Ctrl, N and E for Shift, Esc for Alt, R for L_NUMSYM,
+      * Space for L_NAV. Th types "th".
       * Qu: tap for q, which gets a u before a following vowel; hold for a
       * plain q (Qatar, :qa); tap then hold to repeat q.
       */
     [L_BASE] = LAYOUT_split_3x6_3(
-        KC_Z,    KC_B,    KC_W,    KC_H,    KC_G,    EU_DQUO,                                      EU_COLN, KC_DOT,  KC_SLSH, KC_J,    KC_X,    EU_AT,
-        KC_LPRN, MT_S,    KC_C,    MT_N,    KC_T,    KC_K,                                         KC_COMM, KC_A,    MT_E,    KC_I,    MT_M,    KC_RPRN,
-        KC_LBRC, KC_F,    KC_P,    KC_L,    KC_D,    KC_V,                                         KC_EQL,  KC_U,    KC_O,    KC_Y,    DI_TH,   KC_RBRC,
-                                            TH_Q,   LT_R,  MT_ESC,                       KC_UNDS, LT_SPC,  EU_QUOT
+        KC_Z,    KC_B,    KC_W,    KC_H,    KC_G,    EU_DQUO,                     EU_COLN, KC_DOT,  KC_SLSH, KC_J,    KC_X,    EU_AT,
+        KC_LPRN, MT_S,    KC_C,    MT_N,    KC_T,    KC_K,                        KC_COMM, KC_A,    MT_E,    KC_I,    MT_M,    KC_RPRN,
+        KC_LBRC, KC_F,    KC_P,    KC_L,    KC_D,    KC_V,                        KC_EQL,  KC_U,    KC_O,    KC_Y,    DI_TH,   KC_RBRC,
+                                   TH_Q,    LT_R,    MT_ESC,                      KC_UNDS, LT_SPC,  EU_QUOT
     ),
      /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
@@ -437,128 +369,135 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
       * │ ( │ S │ C │ N │ T │ K │       │ , │ A │ E │ I │ M │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ “ │ F │ P │ L │ D │ V │       │ = │ U │ O │ Y │ þ │ ” │
+      * │ ‘ │ F │ P │ L │ D │ V │       │ = │ U │ O │ Y │Th │ ’ │
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
       *               │Qu ├───┐           ┌───┤ ’ │
-      *               └───┤ R ├───┐   ┌───┤   ├───┘
-      *                   └───┤Esc│   │ - ├───┘
+      *               └───┤ R ├───┐   ┌───┤Spc├───┘
+      *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
       * Qu here is DI_QU: an explicit "qu", not the tap-hold q of L_BASE. For a
       * plain q, hold Space + Qu (the q on L_NAV).
       */
     [L_EN] = LAYOUT_split_3x6_3(
-        _______, _______, _______, _______, _______, _______,                                      _______, _______, _______, _______, _______,  _______,
-        _______, _______, _______, _______, _______, _______,                                      _______, _______, _______, _______, _______,  _______,
-        EU_LSQU, _______, _______, _______, _______, _______,                                      _______, _______, _______, _______, _______,  EU_RSQU,
-                                            DI_QU,   _______, _______,                    KC_UNDS, _______, EU_RSQU
+        _______, _______, _______, _______, _______, _______,                     _______, _______, _______, _______, _______, _______,
+        _______, _______, _______, _______, _______, _______,                     _______, _______, _______, _______, _______, _______,
+        EU_LSQU, _______, _______, _______, _______, _______,                     _______, _______, _______, _______, _______, EU_RSQU,
+                                   DI_QU,   _______, _______,                     KC_UNDS, _______, EU_RSQU
     ),
-      /*
+     /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
-      * │ Z │ W │ B │ H │ G │ ” │       │ : │ . │ Ä │ J │ X │ @ │
+      * │ Z │ B │ W │ H │ G │ " │       │ : │ . │ Ä │ J │ X │ @ │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ ( │ C │ S │ N │ T │ K │       │ , │ A │ E │ I │ M │ ) │
+      * │ ( │ S │ C │ N │ T │ K │       │ , │ A │ E │ I │ M │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ ” │ P │ F │ L │ D │ V │       │ Å │ U │ O │ Y │ Ö │ ” │
+      * │ ” │ F │ P │ L │ D │ V │       │ Å │ U │ O │ Y │ Ö │ ” │
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
       *               │Qu ├───┐           ┌───┤ ’ │
-      *               └───┤ R ├───┐   ┌───┤   ├───┘
-      *                   └───┤Esc│   │ - ├───┘
+      *               └───┤ R ├───┐   ┌───┤Spc├───┘
+      *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Ä: tap for ä, double-tap for æ. Ö: tap for ö, double-tap for ø.
       */
     [L_SE] = LAYOUT_split_3x6_3(
-        _______, _______, _______, _______, _______, _______,                                      _______, _______, SE_ADIA, _______, _______,  _______,
-        _______, _______, _______, _______, _______, _______,                                      _______, _______, _______, _______, _______,  _______,
-        EU_RDQU, _______, _______, _______, _______, _______,                                      EU_ARNG, _______, _______, _______, SE_ODIA,  EU_RDQU,
-                                            _______, _______, _______,                    KC_UNDS, _______, EU_RSQU
+        _______, _______, _______, _______, _______, _______,                     _______, _______, SE_ADIA, _______, _______, _______,
+        _______, _______, _______, _______, _______, _______,                     _______, _______, _______, _______, _______, _______,
+        EU_RDQU, _______, _______, _______, _______, _______,                     EU_ARNG, _______, _______, _______, SE_ODIA, EU_RDQU,
+                                   _______, _______, _______,                     KC_UNDS, _______, EU_RSQU
     ),
-      /*
+     /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
-      * │ Z │ Ç │ B │ H │ G │ " │       │ : │ . │ É │ J │ X │ @ │
+      * │ Z │ B │ Ç │ H │ G │ " │       │ : │ . │ É │ J │ X │ @ │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ ( │ C │ S │ N │ T │MgK│       │ , │ A │ E │ I │ M │ ) │
+      * │ ( │ S │ C │ N │ T │Mg │       │ , │ A │ E │ I │ M │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ « │ P │ F │ L │ D │ V │       │ À │ U │ O │ Y │ þ │ » │
+      * │ « │ F │ P │ L │ D │ V │       │ À │ U │ O │ Y │ È │ » │
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
       *               │Qu ├───┐           ┌───┤ ’ │
-      *               └───┤ R ├───┐   ┌───┤   ├───┘
-      *                   └───┤Esc│   │ - ├───┘
+      *               └───┤ R ├───┐   ┌───┤Spc├───┘
+      *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Mg: one-shot L_FRSYM (accents, W, K).
       */
     [L_FR] = LAYOUT_split_3x6_3(
-        _______, _______, EU_CCED, _______, _______, _______,                                      _______, _______, EU_EACU, _______, _______, _______,
-        _______, _______, _______, _______, _______, MAGICFR,                                      _______, _______, _______, _______, _______, _______,
-        EU_LDAQ, _______, _______, _______, _______, _______,                                      EU_AGRV, _______, _______, _______, EU_EGRV, EU_RDAQ,
-                                            _______, _______, _______,                    KC_UNDS, _______, EU_RSQU
+        _______, _______, EU_CCED, _______, _______, _______,                     _______, _______, EU_EACU, _______, _______, _______,
+        _______, _______, _______, _______, _______, MAGICFR,                     _______, _______, _______, _______, _______, _______,
+        EU_LDAQ, _______, _______, _______, _______, _______,                     EU_AGRV, _______, _______, _______, EU_EGRV, EU_RDAQ,
+                                   _______, _______, _______,                     KC_UNDS, _______, EU_RSQU
     ),
-        /*
+     /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
       * │cps│ \ │ | │ & │ % │ " │       │ : │ . │ / │ ~ │ µ │ ° │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
       * │ ( │ 6 │ 4 │ 0 │ 2 │ – │       │ , │ 3 │ 1 │ 5 │ 7 │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ [ │ ^ │ € │ § │ 8 │ $ │       │ = │ 9 │ … │ · │ þ │ ] │
+      * │ [ │ ^ │ € │ § │ 8 │ $ │       │ = │ 9 │ … │ ‽ │ þ │ ] │
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
       *               │Qu ├───┐           ┌───┤Lck│
-      *               └───┤ R ├───┐   ┌───┤   ├───┘
+      *               └───┤ R ├───┐   ┌───┤nbs├───┘
       *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Reached by holding R. Hold 0 or 1 for Shift. €: double-tap for £.
+      * ‽: Shift for ·. µ: dead Greek key. nbs: narrow no-break space (Shift:
+      * no-break space). Lck: layer lock.
       */
     [L_NUMSYM] = LAYOUT_split_3x6_3(
-        KC_PSMS, KC_BSLS, KC_PIPE, KC_AMPR, KC_PERC, _______,                                      _______, _______, KC_SLSH, CKC_TLD, EU_DGRK, EU_DEG,
-        _______, KC_6,    KC_4,    MT_0,    KC_2,    EU_NDSH,                                      _______, KC_3,    MT_1,    KC_5,    KC_7,    _______,
-        KC_LBRC, EU_CIRC, SN_CURR, EU_SECT, KC_8,    KC_DLR,                                       _______, KC_9,    EU_ELLP, U_BANGD, EU_THRN, KC_RBRC,
-                                            _______, _______, _______,                    KC_UNDS, CK_NNBS, QK_LLCK
+        KC_PSMS, KC_BSLS, KC_PIPE, KC_AMPR, KC_PERC, _______,                     _______, _______, KC_SLSH, CKC_TLD, EU_DGRK, EU_DEG,
+        _______, KC_6,    KC_4,    MT_0,    KC_2,    EU_NDSH,                     _______, KC_3,    MT_1,    KC_5,    KC_7,    _______,
+        KC_LBRC, EU_CIRC, SN_CURR, EU_SECT, KC_8,    KC_DLR,                      _______, KC_9,    EU_ELLP, U_BANGD, EU_THRN, KC_RBRC,
+                                   _______, _______, _______,                     KC_UNDS, CK_NNBS, QK_LLCK
     ),
-       /*
+     /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
-      * │ Z │ W │ B │ H │ G │ " │       │brd│pdn│up │pup│bru│vup│
+      * │F1 │F2 │F3 │F4 │F5 │F6 │       │brd│pgu│up │pgd│bru│vup│
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ ( │Gui│Alt│Sft│Ctl│ K │       │hom│lft│dn │rgt│end│vdn│
+      * │ ( │Ctl│Gui│Sft│Alt│ K │       │hom│lft│dn │rgt│end│vdn│
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ [ │ P │ F │ L │ D │ V │       │ = │prv│ply│nxt│stp│mut│
+      * │F7 │F8 │F9 │F10│F11│F12│       │ = │prv│ply│nxt│stp│mut│
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
       *               │ Q ├───┐           ┌───┤ ' │
-      *               └───┤Alt├───┐   ┌───┤   ├───┘
+      *               └───┤ R ├───┐   ┌───┤Spc├───┘
       *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * Reached by holding Space. Ctl, Sft and Alt are one-shot.
       * Q here is the plain q: it never adds a u (Qatar, :qa, rpm -qa).
       */
     [L_NAV] = LAYOUT_split_3x6_3(
-        KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,                                        KC_BRID, KC_PGUP, KC_UP,   KC_PGDN, KC_BRIU, KC_VOLU,
-        _______, OS_LCTL, KC_LGUI, OS_LSFT, OS_LALT, _______,                                      KC_HOME, KC_LEFT, KC_DOWN, KC_RGHT, KC_END,  KC_VOLD,
-        KC_F7,   KC_F9,   KC_F9,   KC_F10,  KC_F11,  KC_F12,                                       _______, KC_MPRV, KC_MPLY, KC_MNXT, KC_MSTP, KC_MUTE,
-                                            KC_Q,    _______, _______,                    _______, _______, _______
+        KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,                       KC_BRID, KC_PGUP, KC_UP,   KC_PGDN, KC_BRIU, KC_VOLU,
+        _______, OS_LCTL, KC_LGUI, OS_LSFT, OS_LALT, _______,                     KC_HOME, KC_LEFT, KC_DOWN, KC_RGHT, KC_END,  KC_VOLD,
+        KC_F7,   KC_F8,   KC_F9,   KC_F10,  KC_F11,  KC_F12,                      _______, KC_MPRV, KC_MPLY, KC_MNXT, KC_MSTP, KC_MUTE,
+                                   KC_Q,    _______, _______,                     _______, _______, _______
     ),
-      /*
+     /*
       * ┌───┬───┬───┬───┬───┬───┐       ┌───┬───┬───┬───┬───┬───┐
-      * │ Z │ " │ B │ ' │ G │ " │       │ @ │ · │ È │ J │ X │ Q │
+      * │ Z │ B │ W │ ´ │ G │ ¨ │       │ : │ Á │ È │ J │ X │ @ │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ « │ Ç │ ~ │ ` │ ^ │ K │       │ , │ Ê │ Ê │ Î │ µ │ » │
+      * │ ( │ ˇ │ ~ │ ` │ ^ │ K │       │ , │ Â │ Ê │ Î │ M │ ) │
       * ├───┼───┼───┼───┼───┼───┤       ├───┼───┼───┼───┼───┼───┤
-      * │ [ │ P │ F │ L │ D │ V │       │ À │ Û │ Ô │Où │ Œ │ ] │
+      * │ « │ F │ P │ L │ D │ V │       │ Ù │ Û │ Ô │Où │ Œ │ » │
       * └───┴───┴───┴───┴───┴───┘       └───┴───┴───┴───┴───┴───┘
       *               ┌───┐                   ┌───┐
-      *               │Th ├───┐           ┌───┤Qu │
-      *               └───┤ R ├───┐   ┌───┤   ├───┘
-      *                   └───┤ _ │   │Esc├───┘
+      *               │Qu ├───┐           ┌───┤ ’ │
+      *               └───┤ R ├───┐   ┌───┤Spc├───┘
+      *                   └───┤Esc│   │ _ ├───┘
       *                       └───┘   └───┘
+      * One-shot, from Mg on L_FR. ´ ¨ ˇ ~ ` ^: dead keys (hold ` for Shift).
       */
     [L_FRSYM] = LAYOUT_split_3x6_3(
-        _______, _______, KC_W,    EU_ACUT, _______, EU_DIAE,                                      _______, RALT(KC_X), EU_EGRV, _______, _______, _______,
-        _______, EU_CARN, EU_DTIL, MT_DGRV, EU_DCIR, KC_K,                                         _______, U_ACRC,  U_ECRC,  U_ICRC, _______, _______,
-        _______, _______, _______, _______, _______, _______,                                      EU_UGRV, U_UCRC,  U_OCRC,  CKC_OU,  EU_OE,   _______,
-                                            _______, _______, _______,                    _______, _______,   _______
+        _______, _______, KC_W,    EU_ACUT, _______, EU_DIAE,                     _______, EU_AACU, EU_EGRV, _______, _______, _______,
+        _______, EU_CARN, EU_DTIL, MT_DGRV, EU_DCIR, KC_K,                        _______, U_ACRC,  U_ECRC,  U_ICRC,  _______, _______,
+        _______, _______, _______, _______, _______, _______,                     EU_UGRV, U_UCRC,  U_OCRC,  CKC_OU,  EU_OE,   _______,
+                                   _______, _______, _______,                     _______, _______, _______
     ),
 };
 
 
 const uint16_t PROGMEM combo_tab[] = {KC_C, KC_T, COMBO_END};
-const uint16_t PROGMEM combo_backspace[] = {KC_SLASH, KC_J, COMBO_END};
+const uint16_t PROGMEM combo_backspace[] = {KC_SLSH, KC_J, COMBO_END};
 const uint16_t PROGMEM combo_delete[] = {KC_X, KC_J, COMBO_END};
 const uint16_t PROGMEM combo_backspace_se[] = {SE_ADIA, KC_J, COMBO_END};
 const uint16_t PROGMEM combo_backspace_fr[] = {EU_EACU, KC_J, COMBO_END};
@@ -593,34 +532,34 @@ enum combo_index {
 };
 
 combo_t key_combos[] = {
-    COMBO(combo_tab, KC_TAB),
-    COMBO(combo_backspace, KC_BSPC),
-    COMBO(combo_delete, KC_DEL),
-    COMBO(combo_backspace_se, KC_BSPC),
-    COMBO(combo_backspace_fr, KC_BSPC),
-    COMBO(combo_backspace_sym, KC_BSPC),
-    COMBO(combo_prtscr, KC_PRINT_SCREEN),
-    COMBO(combo_capsword, CW_TOGG),
-    COMBO(combo_bootloader, QK_BOOT),
-    COMBO(combo_kb_reboot, QK_RBT),
-    COMBO(combo_sleep, KC_SYSTEM_SLEEP),
-    COMBO(combo_enter, KC_ENT),
-    COMBO(combo_fr, TO(L_FR)),
-    COMBO(combo_se, TO(L_SE)),
-    COMBO(combo_en, TO(L_EN)),
-    COMBO(combo_base, TO(L_BASE)),
+    COMBO(combo_tab, KC_TAB),                // C + T
+    COMBO(combo_backspace, KC_BSPC),         // / + J
+    COMBO(combo_delete, KC_DEL),             // J + X
+    COMBO(combo_backspace_se, KC_BSPC),      // Ä + J (L_SE)
+    COMBO(combo_backspace_fr, KC_BSPC),      // É + J (L_FR)
+    COMBO(combo_backspace_sym, KC_BSPC),     // / + ~ (L_NUMSYM)
+    COMBO(combo_prtscr, KC_PRINT_SCREEN),    // : + .
+    COMBO(combo_capsword, CW_TOGG),          // ( + )
+    COMBO(combo_bootloader, QK_BOOT),        // " + :
+    COMBO(combo_kb_reboot, QK_RBT),          // Z + @
+    COMBO(combo_sleep, KC_SYSTEM_SLEEP),     // , + =
+    COMBO(combo_enter, KC_ENT),              // A + I
+    COMBO(combo_fr, TO(L_FR)),               // F + R
+    COMBO(combo_se, TO(L_SE)),               // S + E
+    COMBO(combo_en, TO(L_EN)),               // N + E
+    COMBO(combo_base, TO(L_BASE)),           // P + L + D
 };
 
-// The backspace combo lands on the ~/ keys that I often type in rapid succession, leading to strange behaviour if the
-// combo is active. Since I usually type ~/ just after switching to the sym layer, we are here delaying the activation
-// of the combo by a half second.
+// On L_NUMSYM the backspace combo lands on / and ~, which I often type in
+// quick succession as ~/ right after switching to that layer. So the combo is
+// only active once the layer has been on for SYM_BACKSPACE_DELAY.
+#define SYM_BACKSPACE_DELAY 500
+static uint16_t sym_layer_timer = 0;
 
 layer_state_t layer_state_set_user(layer_state_t state) {
-    // If the symbol layer is turned on, record the current time
     if (get_highest_layer(state) == L_NUMSYM) {
         sym_layer_timer = timer_read();
     } else {
-        // Reset the timer when leaving the layer
         sym_layer_timer = 0;
     }
     return state;
@@ -639,6 +578,8 @@ void suspend_power_down_user(void) {
 // A layer is never toggled in the middle of typing, so the layer combos only
 // fire when the keyboard has been idle for a moment. Rolls such as "se" or "en"
 // in the middle of a word are thus never mistaken for a layer switch.
+// Backspace and Delete do not count as typing: correcting is usually what
+// happens just before switching layers.
 #define LAYER_COMBO_IDLE_TERM 250
 
 bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode, keyrecord_t *record) {
@@ -654,13 +595,9 @@ bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode
         default:
             break;
     }
-    if (combo->keys == combo_backspace_sym) {
-        if (IS_LAYER_ON(L_NUMSYM)) {
-            // If the timer is active AND less than 500ms has passed, disable the combo
-            if (sym_layer_timer != 0 && timer_elapsed(sym_layer_timer) < 500) {
-                return false;
-            }
-        }
+    if (combo_index == CMB_BACKSPACE_SYM && IS_LAYER_ON(L_NUMSYM) && sym_layer_timer != 0 &&
+        timer_elapsed(sym_layer_timer) < SYM_BACKSPACE_DELAY) {
+        return false;
     }
     return true;
 }

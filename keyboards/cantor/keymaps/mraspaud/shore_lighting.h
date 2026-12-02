@@ -173,7 +173,7 @@ static int8_t shore_language(layer_state_t state) {
     if (layer_state_cmp(state, L_SE)) return 2;
     if (layer_state_cmp(state, L_FR)) return 3;
     if (layer_state_cmp(state, L_EN)) return 1;
-    return 0; // L_BASE and other persistent modes (e.g. L_TH)
+    return 0; // L_BASE
 }
 static shore_lab_t shore_persistent_target(uint8_t language, bool left) {
     switch (language) {

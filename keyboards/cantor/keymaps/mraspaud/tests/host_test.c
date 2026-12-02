@@ -6,11 +6,11 @@
 typedef uint32_t layer_state_t;
 #define L_BASE 0
 #define L_EN 1
-#define L_SE 3
-#define L_FR 4
-#define L_NUMSYM 5
-#define L_NAV 6
-#define L_FRSYM 7
+#define L_SE 2
+#define L_FR 3
+#define L_NUMSYM 4
+#define L_NAV 5
+#define L_FRSYM 6
 static inline bool layer_state_cmp(layer_state_t s,int layer) {return (s & (1u<<layer)) !=0;}
 static uint32_t mock_ms;
 static bool mock_master=true,mock_left=true,mock_connected=false;
