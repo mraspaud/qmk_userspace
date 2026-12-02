@@ -26,7 +26,10 @@ enum {
 
 // Shore lighting: persistent flag/coder palettes, OKLab morphing and
 // a spatial field spanning both halves. See shore_config.h for tuning.
-#include "shore_lighting.h"
+// Only on boards with LEDs: the classic Cantor shares this keymap.
+#ifdef RGBLIGHT_ENABLE
+#    include "shore_lighting.h"
+#endif
 
 // Master election that waits for the host on a slow cold boot without making
 // the secondary half wait. Replaces QMK's SPLIT_USB_TIMEOUT detection.
@@ -356,9 +359,11 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t* record,
     return 0;  // Disable Flow Tap.
 }
 
+#ifdef RGBLIGHT_ENABLE
 void keyboard_post_init_user(void) {
     shore_init();
 }
+#endif
 
 
  const custom_shift_key_t custom_shift_keys[] = {
@@ -611,6 +616,7 @@ layer_state_t layer_state_set_user(layer_state_t state) {
     return state;
 }
 
+#ifdef RGBLIGHT_ENABLE
 void housekeeping_task_user(void) {
     shore_task(layer_state);
 }
@@ -618,6 +624,7 @@ void housekeeping_task_user(void) {
 void suspend_power_down_user(void) {
     shore_suspend();
 }
+#endif
 
 // A layer is never toggled in the middle of typing, so the layer combos only
 // fire when the keyboard has been idle for a moment. Rolls such as "se" or "en"

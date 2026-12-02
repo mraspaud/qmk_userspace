@@ -4,13 +4,16 @@
 #undef SPLIT_HAND_PIN
 #define EE_HANDS
 
-// Lighting
-#define SPLIT_LAYER_STATE_ENABLE
-#define SPLIT_TRANSACTION_IDS_USER SHORE_SYNC
-#undef RGBLIGHT_LED_COUNT
-#define RGBLIGHT_LED_COUNT 14
-#undef RGBLED_SPLIT
-#define RGBLED_SPLIT { 7, 7 }
+// Lighting (Shore), only on boards with LEDs (Cantor Pro, not the classic
+// Black Pill Cantor, which shares this keymap).
+#ifdef RGBLIGHT_ENABLE
+#    define SPLIT_LAYER_STATE_ENABLE
+#    define SPLIT_TRANSACTION_IDS_USER SHORE_SYNC
+#    undef RGBLIGHT_LED_COUNT
+#    define RGBLIGHT_LED_COUNT 14
+#    undef RGBLED_SPLIT
+#    define RGBLED_SPLIT { 7, 7 }
+#endif
 
 #define TAPPING_TERM 250
 #define PERMISSIVE_HOLD
