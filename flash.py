@@ -173,9 +173,12 @@ def main(argv=None):
         dev_path, name = devices[0]
         side, target = parse_reply(query(dev_path))
         pro_tree = os.path.expanduser(args.pro_tree) if args.pro_tree else None
-        if pro_tree is None and target.startswith("42keebs/cantor_pro/"):
+        from_qmk_home = pro_tree is None and target.startswith("42keebs/cantor_pro/")
+        if from_qmk_home:
             pro_tree = qmk_home()
         command, cwd, bootloader = plan(side, target, pro_tree)
+        if from_qmk_home:
+            cwd = None  # qmk uses its home wherever it runs: no need to cd there
     except FlashError as e:
         print(f"flash.py: {e}", file=sys.stderr)
         return 1

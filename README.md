@@ -66,22 +66,27 @@ then unplug and replug the keyboard. Its tests run without a keyboard:
 
 ### By hand
 
-Classic Cantor, with upstream QMK as `qmk config user.qmk_home`:
+`qmk` builds from QMK's home (`qmk config user.qmk_home`) and finds this
+keymap through `user.overlay_dir`, whichever directory you run it from. A QMK
+tree with the Cantor Pro, such as piit79/vial-qmk, also has the classic
+Cantor, so one tree as QMK's home serves both keyboards.
+
+Classic Cantor:
 
 ```sh
 qmk flash -kb cantor -km mraspaud -bl dfu-util-split-left
 qmk flash -kb cantor -km mraspaud -bl dfu-util-split-right
 ```
 
-Cantor Pro, run from inside the QMK tree that has the board (here
-`~/vial-qmk`, adjust the path): `qmk` then uses that tree rather than
-`user.qmk_home`, and still finds this keymap through `user.overlay_dir`.
+Cantor Pro:
 
 ```sh
-cd ~/vial-qmk
 qmk flash -kb 42keebs/cantor_pro/v3/left -km mraspaud -bl uf2-split-left
 qmk flash -kb 42keebs/cantor_pro/v3/right -km mraspaud -bl uf2-split-right
 ```
+
+If QMK's home is upstream QMK, which has no Cantor Pro, run the Cantor Pro
+commands from inside a tree that has it: `qmk` then uses that tree instead.
 
 Always flash the physical left half with the left target and the right half
 with the right one.

@@ -137,7 +137,8 @@ class EndToEnd(unittest.TestCase):
             os.makedirs(os.path.join(home, "keyboards", "42keebs", "cantor_pro"))
             code, out, err, request, call = self.run_main(reply("L", "42keebs/cantor_pro/v3/left"), [], home=home)
             self.assertEqual(code, 0, err)
-            self.assertEqual(call.call_args.kwargs["cwd"], home)
+            self.assertIsNone(call.call_args.kwargs["cwd"])  # runs where you are, like plain qmk flash
+            self.assertNotIn(" in ", out.splitlines()[1])
 
     def test_pro_tree_overrides_qmk_home(self):
         with tempfile.TemporaryDirectory() as tree:
