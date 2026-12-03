@@ -23,9 +23,10 @@
 //
 // To reject noise, an edge only counts after SPLIT_ROLE_MIN_GAP_MS of quiet, so
 // a burst of any length (contact bounce, glitches) counts once, and the count restarts after SPLIT_ROLE_MAX_GAP_MS
-// without an edge (isolated glitches seconds apart never add up). If a half
-// still elects itself secondary wrongly, SPLIT_WATCHDOG_ENABLE reboots it when
-// no master talks to it.
+// without an edge (isolated glitches seconds apart never add up). A half that
+// still elects itself secondary wrongly stays so until the keyboard is
+// replugged: QMK's split watchdog, which would reboot it, does not work on the
+// Cantor Pro (see config.h).
 #pragma once
 
 #include "gpio.h"

@@ -73,9 +73,10 @@ into a dock: it simply waits until a computer is docked.
 
 Only master attempts count: an edge counts after 5 ms of quiet (contact bounce
 and glitch bursts count once), and the count restarts after 700 ms without an
-edge, so isolated glitches never add up. `SPLIT_WATCHDOG_ENABLE` is kept as a
-safety net: it reboots a half that elected itself secondary but never hears
-from a master. It never fires on a correct secondary.
+edge, so isolated glitches never add up. If noise still made a half elect
+itself secondary, it would stay so until the keyboard is replugged. QMK's
+`SPLIT_WATCHDOG_ENABLE` would reboot it, but on the Cantor Pro it keeps
+rebooting a correct secondary (red, no keys), so it is off.
 
 `NO_USB_STARTUP_CHECK` must stay off: on ChibiOS it compiles out the only code
 that sends USB remote wakeup, so the keyboard could not wake the computer.

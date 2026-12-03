@@ -98,7 +98,7 @@ int main(void) {
     assert(run(3 * S, NEVER, late, 1 * S, 30 * MS));
 
     // Known limit: noise spaced like master attempts (3 events, 100-700 ms
-    // apart) is taken for a master. SPLIT_WATCHDOG_ENABLE then reboots the half.
+    // apart) is taken for a master; the half then stays secondary until replugged.
     static const uint64_t like_master[] = {1300 * MS, 1600 * MS, NEVER};
     assert(!run(3 * S, NEVER, like_master, 1 * S, 30 * MS));
 

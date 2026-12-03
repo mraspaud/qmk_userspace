@@ -7,12 +7,12 @@
 
 // Split master election: see split_role.h, included in keymap.c. It waits for
 // the USB host as long as needed and starts the secondary as soon as the
-// master talks to it, so SPLIT_USB_TIMEOUT is not used. The watchdog is only a
-// safety net: it reboots a half that elected itself secondary but never hears
-// from a master (e.g. noise taken for traffic). A correct secondary is pinged
-// by the master within ~0.5 s, after which the watchdog never fires, not even
-// while the computer sleeps.
-#define SPLIT_WATCHDOG_ENABLE
+// master talks to it, so SPLIT_USB_TIMEOUT is not used.
+//
+// No SPLIT_WATCHDOG_ENABLE: on the Cantor Pro (vial-qmk) it keeps rebooting
+// the secondary half, which then stays red and sends no keys, whichever half
+// is plugged in. Bisected to the commit that enabled it, and the same symptom
+// as an earlier watchdog experiment with the stock election.
 
 // No NO_USB_STARTUP_CHECK: on ChibiOS it compiles out the USB suspend loop,
 // which is the only place that sends remote wakeup, so the keyboard could not
