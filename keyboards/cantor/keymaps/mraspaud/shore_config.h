@@ -113,3 +113,30 @@
 // Organic colour movement, linked to the undercurrent.
 #define SHORE_CHROMA_MOTION   0.025f  // +/- 2.5%
 #define SHORE_HUE_MOTION_DEG  0.5f    // +/- 0.5 degrees
+
+// Tide: when the keyboard is not used, the sea recedes towards the sea edge
+// (the beach dries first) and the LEDs go dark; the first key press brings
+// it back. Weather: the more you type, the rougher the sea.
+// For testing, define SHORE_TIME_DIVISOR (e.g. 20) to run the tide and the
+// weather that many times faster; wave motion itself is not affected.
+#ifndef SHORE_TIME_DIVISOR
+#    define SHORE_TIME_DIVISOR        1u
+#endif
+#define SHORE_EBB_DELAY_MS            (240000u / SHORE_TIME_DIVISOR) // 4 min without a key press
+#define SHORE_EBB_DURATION_MS         (360000u / SHORE_TIME_DIVISOR) // then 6 min to dark
+#define SHORE_RETURN_MS               5000u  // a key press: the tide flows back in
+
+// Typing energy, 0..1: the key rate (keys/s, smoothed over ~10 s) above a
+// calm rate, scaled to a full rate. Energy rises towards it slowly and falls
+// back more slowly still, so a short burst barely registers.
+#define SHORE_TYPING_RATE_TAU_MS      (10000u / SHORE_TIME_DIVISOR)
+#define SHORE_ENERGY_RISE_MS          (45000u / SHORE_TIME_DIVISOR)
+#define SHORE_ENERGY_FALL_MS          (150000u / SHORE_TIME_DIVISOR)
+#define SHORE_ENERGY_CALM_RATE        1.0f   // keys/s with no effect
+#define SHORE_ENERGY_FULL_RATE        4.0f   // keys/s for full energy
+// What full energy does. It only changes waves as they form, so the sea
+// never reacts to a single key.
+#define SHORE_ENERGY_TEMPO            1.0f   // waves (1 + x) times as frequent and fast
+#define SHORE_ENERGY_SEA_BIAS         0.6f   // pulls the sea state towards rough
+#define SHORE_ENERGY_SHIMMER          0.6f   // undercurrent amplitude, +60%
+#define SHORE_ENERGY_BRIGHTNESS       0.12f  // underglow maximum, +12%

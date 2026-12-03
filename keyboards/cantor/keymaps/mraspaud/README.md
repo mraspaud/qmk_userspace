@@ -119,11 +119,26 @@ are multipliers in linear light, not HSV values.
 - Each layer has a persistent palette: coder (base), English (Irish green and
   orange), Swedish (blue and yellow), French (blue and red), with 1.8 s OKLab
   colour transitions. On the symbol and nav layers the top LEDs brighten.
-- Both halves render from `sync_timer_read32()`. The master sends a 250 ms
-  heartbeat (`SHORE_SYNC`) with the USB state and animation epoch; the
-  secondary goes dark after 1.2 s without one.
+- **Tide:** after 4 minutes without a key press the sea recedes towards the
+  sea edge, the beach drying first, and the keyboard is dark at 10 minutes.
+  The first key press brings it back over 5 seconds.
+- **Weather:** minutes of fast typing make the sea rougher: larger, faster
+  and about twice as frequent waves, a stronger shimmer, slightly brighter.
+  It calms over a few minutes; a few seconds of typing have no visible
+  effect.
+- Both halves render from `sync_timer_read32()`. The master generates the
+  waves and sends them, with the typing energy and the tide's timestamps, in
+  a 250 ms heartbeat (`SHORE_SYNC`), and at once when a wave starts or the
+  tide returns. The secondary goes dark after 1.2 s without one.
 - At most one WS2812 update per half every 34 ms (~29.4 fps).
 - LEDs are dark when USB is not configured or suspended.
+
+To try the tide and the weather without waiting, build with them 20 times
+faster (ebb from 12 s, dark at 30 s; energy builds in seconds):
+
+```sh
+qmk compile -kb 42keebs/cantor_pro/v3/left -km mraspaud -e "EXTRAFLAGS=-DSHORE_TIME_DIVISOR=20"
+```
 
 Limitations:
 
@@ -141,9 +156,13 @@ Run from this directory; no QMK toolchain needed.
 ```sh
 gcc -std=gnu11 -Wall -Wextra -Werror -I. -Itests/stubs tests/split_role_test.c -o /tmp/split_role_test && /tmp/split_role_test
 gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Itests/stubs tests/host_test.c -o /tmp/shore_host_test && /tmp/shore_host_test
+gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Itests/stubs tests/shore_dynamics_test.c -o /tmp/shore_dynamics_test && /tmp/shore_dynamics_test
 ```
 
 `split_role_test.c` covers the master election (fast and slow hosts, late and
 running masters, glitches, contact bounce). `host_test.c` covers Shore's USB
-gating, entrance, frame throttling, top-layer response and suspend. Neither
-simulates the real serial transport or key processing.
+gating, entrance, frame throttling, top-layer response and suspend.
+`shore_dynamics_test.c` covers the tide (bounds, ebb, return), typing energy
+(a short burst versus sustained typing) and the split: a secondary fed only
+the master's packets must render identical frames, through typing, a layer
+change, the ebb and the return. None simulates the real serial transport.
