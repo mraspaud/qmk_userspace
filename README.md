@@ -44,8 +44,9 @@ Plug in the half to flash and run:
 It asks the keyboard which keyboard it is and which half is plugged in, runs
 the matching command below, and tells you how to enter the bootloader.
 `./flash.py --dry-run` only prints the command; arguments after `--` go to
-`qmk flash`. For the Cantor Pro it uses the QMK tree in `$CANTOR_PRO_QMK`
-(default `~/vial-qmk`), or `--pro-tree`.
+`qmk flash`. For the Cantor Pro it uses QMK's configured home
+(`qmk config user.qmk_home`) when that tree has the board, or the tree given
+with `--pro-tree` or `$CANTOR_PRO_QMK`.
 
 How it works: the firmware answers a read-only identification request over
 Raw HID (see `raw_hid_receive()` in `keymap.c`); nothing the keyboard

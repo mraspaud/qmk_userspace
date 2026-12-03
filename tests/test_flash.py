@@ -105,8 +105,9 @@ class ParseAndPlan(unittest.TestCase):
                 flash.plan("left", "42keebs/cantor_pro/v3/right", tree)
 
     def test_pro_without_tree_is_refused(self):
-        with self.assertRaises(flash.FlashError):
-            flash.plan("left", "42keebs/cantor_pro/v3/left", "/nonexistent")
+        for tree in ["/nonexistent", None]:
+            with self.assertRaises(flash.FlashError):
+                flash.plan("left", "42keebs/cantor_pro/v3/left", tree)
 
     def test_bad_replies(self):
         for bad in [bytes(32), b"CID", reply("X", "cantor"), b"CID\x02L" + bytes(27)]:
@@ -115,17 +116,47 @@ class ParseAndPlan(unittest.TestCase):
 
 
 class EndToEnd(unittest.TestCase):
-    def run_main(self, answer, argv):
+    def run_main(self, answer, argv, home=None):
         keyboard = FakeKeyboard(answer)
         out, err = io.StringIO(), io.StringIO()
         try:
             with mock.patch.object(flash, "find_raw_hid", return_value=[(keyboard.path, "classic Cantor")]), \
+                 mock.patch.object(flash, "qmk_home", return_value=home) as qmk_home, \
                  mock.patch.object(flash.subprocess, "call", return_value=0) as call, \
+                 mock.patch.dict(os.environ), \
                  redirect_stdout(out), redirect_stderr(err):
+                os.environ.pop("CANTOR_PRO_QMK", None)  # restored by patch.dict
                 code = flash.main(argv)
         finally:
             keyboard.close()
+        self.qmk_home = qmk_home
         return code, out.getvalue(), err.getvalue(), keyboard.request, call
+
+    def test_pro_uses_qmk_home(self):
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, "keyboards", "42keebs", "cantor_pro"))
+            code, out, err, request, call = self.run_main(reply("L", "42keebs/cantor_pro/v3/left"), [], home=home)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(call.call_args.kwargs["cwd"], home)
+
+    def test_pro_tree_overrides_qmk_home(self):
+        with tempfile.TemporaryDirectory() as tree:
+            os.makedirs(os.path.join(tree, "keyboards", "42keebs", "cantor_pro"))
+            code, out, err, request, call = self.run_main(reply("R", "42keebs/cantor_pro/v3/right"),
+                                                          ["--pro-tree", tree], home="/nonexistent")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(call.call_args.kwargs["cwd"], tree)
+            self.qmk_home.assert_not_called()
+
+    def test_pro_not_in_qmk_home(self):
+        code, out, err, request, call = self.run_main(reply("L", "42keebs/cantor_pro/v3/left"), [], home="/nonexistent")
+        self.assertEqual(code, 1)
+        self.assertIn("no Cantor Pro", err)
+        call.assert_not_called()
+
+    def test_classic_does_not_ask_qmk(self):
+        self.run_main(reply("L", "cantor"), ["--dry-run"])
+        self.qmk_home.assert_not_called()
 
     def test_identifies_and_flashes(self):
         code, out, err, request, call = self.run_main(reply("L", "cantor"), ["--", "-e", "X=1"])

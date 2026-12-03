@@ -15,8 +15,9 @@ Usage:
     ./flash.py --dry-run            identify and print the command only
     ./flash.py -- -e EXTRAFLAGS=... extra arguments for qmk flash
 
-The Cantor Pro is built from a QMK tree that has the board: --pro-tree, or
-the CANTOR_PRO_QMK environment variable (default ~/vial-qmk).
+The Cantor Pro is built from a QMK tree that has the board: QMK's configured
+home (`qmk env QMK_FIRMWARE`) if it has it, otherwise --pro-tree or the
+CANTOR_PRO_QMK environment variable.
 """
 
 import argparse
@@ -42,6 +43,19 @@ UDEV_RULE = "udev/60-cantor-raw-hid.rules"
 
 class FlashError(Exception):
     pass
+
+
+def qmk_home():
+    """QMK's configured home (qmk_firmware tree), or None."""
+    try:
+        result = subprocess.run(["qmk", "env", "QMK_FIRMWARE"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.strip() or None
+
+
+def has_cantor_pro(tree):
+    return bool(tree) and os.path.isdir(os.path.join(tree, "keyboards", "42keebs", "cantor_pro"))
 
 
 def find_raw_hid(sys_root="/sys/class/hidraw"):
@@ -120,8 +134,12 @@ def plan(side, target, pro_tree):
                 f"this half says it is the {side} half but runs firmware built for "
                 f"{target}: flash it by hand with the target for its physical side."
             )
-        if not os.path.isdir(os.path.join(pro_tree, "keyboards", "42keebs", "cantor_pro")):
-            raise FlashError(f"no Cantor Pro in the QMK tree {pro_tree}: use --pro-tree or CANTOR_PRO_QMK")
+        if not has_cantor_pro(pro_tree):
+            where = f"the QMK tree {pro_tree}" if pro_tree else "QMK's home"
+            raise FlashError(
+                f"no Cantor Pro in {where}: point --pro-tree or CANTOR_PRO_QMK at a QMK "
+                "tree that has 42keebs/cantor_pro"
+            )
         return (
             ["qmk", "flash", "-kb", f"{board}/{side}", "-km", KEYMAP, "-bl", f"uf2-split-{side}"],
             pro_tree,
@@ -135,8 +153,8 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true", help="identify and print the command only")
     parser.add_argument(
         "--pro-tree",
-        default=os.environ.get("CANTOR_PRO_QMK", os.path.expanduser("~/vial-qmk")),
-        help="QMK tree with the Cantor Pro (default: $CANTOR_PRO_QMK or ~/vial-qmk)",
+        default=os.environ.get("CANTOR_PRO_QMK"),
+        help="QMK tree with the Cantor Pro (default: $CANTOR_PRO_QMK, else QMK's home)",
     )
     parser.add_argument("qmk_args", nargs=argparse.REMAINDER, help="after --: extra qmk flash arguments")
     args = parser.parse_args(argv)
@@ -154,7 +172,10 @@ def main(argv=None):
             raise FlashError(f"several keyboards found ({names}): plug in only the one to flash.")
         dev_path, name = devices[0]
         side, target = parse_reply(query(dev_path))
-        command, cwd, bootloader = plan(side, target, os.path.expanduser(args.pro_tree))
+        pro_tree = os.path.expanduser(args.pro_tree) if args.pro_tree else None
+        if pro_tree is None and target.startswith("42keebs/cantor_pro/"):
+            pro_tree = qmk_home()
+        command, cwd, bootloader = plan(side, target, pro_tree)
     except FlashError as e:
         print(f"flash.py: {e}", file=sys.stderr)
         return 1
