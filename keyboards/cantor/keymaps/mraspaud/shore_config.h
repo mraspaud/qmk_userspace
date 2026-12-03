@@ -150,7 +150,7 @@
 #endif
 #define SHORE_IDLE_BREATH_MS          12000u // one breath
 #define SHORE_IDLE_BREATH_RISE        0.45f  // share of the breath spent reaching the beach
-#define SHORE_IDLE_GLOW_PEAK          0.3f   // peak, as a share of the sea-edge baseline
+#define SHORE_IDLE_GLOW_PEAK          0.2f   // peak, as a share of the normal baseline
 // Where the glow's shoreline stops at the low point, in PCB half-widths from
 // the sea edge: 0.26 leaves the two sea-edge LEDs at ~30% of the peak, their
 // neighbours at ~10%, the rest off.

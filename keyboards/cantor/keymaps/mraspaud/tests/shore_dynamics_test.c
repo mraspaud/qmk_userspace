@@ -237,7 +237,7 @@ static void idle_glow_side(bool left) {
             }
             if (i == 6) assert(hi[i][c] == 0);         // top LED dark
             if (hi[i][c] > lo[i][c]) breathing = true;
-            if (left && i != 6) assert(hi[i][c] <= normal_lo[i][c]); // subtle
+            if (i != 6) assert(2 * hi[i][c] <= normal_lo[i][c]); // subtle: well below the normal baseline
         }
     }
     assert(breathing);

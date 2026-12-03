@@ -945,8 +945,9 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         if (is_top) level = shore_clamp(level,0.0f,SHORE_TOP_OUTPUT_CAP);
 #if SHORE_IDLE_GLOW
         // The idle glow (underglow only): a faint, slow tide of its own, up
-        // to a peak relative to the sea-edge baseline.
-        float glow_peak = SHORE_IDLE_GLOW_PEAK * under_min_sea;
+        // to a peak relative to the normal baseline (dimmer at the beach,
+        // whose colours are brighter).
+        float glow_peak = SHORE_IDLE_GLOW_PEAK * under_min;
         if (glow > 0.0f && !is_top) {
             float glow_level = glow * glow_peak * shore_idle_coverage(x, shore_v[i], glow_reach);
             if (glow_level > level) level = glow_level;
