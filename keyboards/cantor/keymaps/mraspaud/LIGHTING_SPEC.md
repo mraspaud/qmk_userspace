@@ -1,6 +1,6 @@
 # Cantor Pro MX — Ambient Lighting Specification
 
-**Status:** Draft v0.4 — for review, not yet approved for implementation  
+**Status:** v0.5 — v0.4 implemented; v0.5 adds the tide and the weather (Section 7.4)  
 **Hardware:** 42. Keebs Cantor Pro MX v3, reversible PCB, two RP2040-based halves  
 **Primary design:** Shore (organic sea-to-beach illumination)  
 **Future interchangeable effects:** Tide and Living Light
@@ -265,6 +265,27 @@ The entrance should not replay merely because an already-running host re-enumera
 
 The optional keyboard-initiated departure scenario is recorded in **Section 12, Someday**; it is not part of v1.0 acceptance.
 
+### 7.4 Tide and weather — v0.5
+
+The sea answers *how* the keyboard is used, slowly, never to individual key presses: the tide when it is left alone, the weather while it is used. Rapid reactive effects remain a non-goal (Section 9).
+
+**Tide (idle).** Any key press on either half counts as use; layer state and USB activity alone do not.
+
+- After **4 minutes** without a key press, the sea starts to recede, and over the next **6 minutes** it leaves the keyboard: dark at **10 minutes**.
+- The ebb is the departure of Section 7.3's architectural seam, not a fade: the lit area follows a feathered shoreline moving seaward, so the beach dries first and the sea edge keeps a faint glow longest. Waves continue but cannot reach the dry part.
+- The first key press brings the tide back over **5 seconds** from wherever it is: the shoreline flows back towards the beach with a broad swell just behind it. A partly ebbed sea continues from its current level, without restarting or dipping. The longer power-up entrance (Section 7.2) remains for a cold start.
+- A dark, ebbed keyboard renders nothing and draws no LED power.
+
+**Weather (typing).** Typing energy, from 0 to 1, is the key rate smoothed over about 10 seconds, counted only above a calm rate (about 1 key/s) and scaled to full at about 4 keys/s. It rises towards that over about **45 seconds** and falls back over about **2.5 minutes**, like a sea building faster than it settles.
+
+- A few seconds of frantic typing must have no visible effect; minutes of sustained fast typing reach full energy.
+- Energy pulls the existing sea state towards rough while keeping its randomness: larger swells, shorter calms, and every wave phase shorter, so that waves come and travel about **twice as fast** at full energy.
+- It only changes waves as they form (every 13–35 s), within the existing limit on how much a wave can differ from the previous one.
+- The undercurrent shimmer gets stronger (+60% at full energy), never faster: changing its period would jump its phase.
+- The underglow gets slightly brighter (+12% of its maximum at full energy). The top LEDs are unchanged.
+
+**Split.** The secondary half must render the same frames as the master. Because energy depends on typing, waves can no longer be derived independently on both halves: the master generates each wave and sends its parameters, with the energy and the tide's timestamps, in the existing heartbeat (immediately when a wave starts or the tide returns). The tide is a pure function of those timestamps on the shared clock.
+
 ## 8. Acceptance criteria
 
 | Test | Expected result |
@@ -293,6 +314,10 @@ The optional keyboard-initiated departure scenario is recorded in **Section 12, 
 | Alternate effect selected in source | Geometry, synchronisation, palettes, and top LEDs need no rewrite |
 | Normal rendering performance | Output never exceeds **30 fps**; one batched seven-LED output per half per frame; measured computation/transport does not degrade typing or split reliability |
 | Reduced frame rate / scheduler jitter | Wave progression and OKLab morphing retain their correct elapsed-time behaviour instead of slowing or speeding with frame count |
+| No key press for 4–10 minutes (v0.5) | The sea recedes towards the sea edge, the beach dark first; dark at 10 minutes |
+| Key press while ebbing or dark (v0.5) | The tide flows back over about 5 seconds from its current level, without restarting or dipping; both halves together |
+| A few seconds of frantic typing (v0.5) | No visible change |
+| Minutes of fast typing (v0.5) | Larger, more frequent and faster waves (about twice the rate), stronger shimmer, slightly brighter; calms down over a few minutes after typing stops |
 
 Visual acceptance should be assessed in **normal daytime and dim-room lighting**, first without and then with a representative diffuser. A desk video with fixed exposure can be used for comparison, but subjective viewing is the decisive test.
 
@@ -340,6 +365,8 @@ Visual acceptance should be assessed in **normal daytime and dim-room lighting**
 3. After a configurable, short departure interval, send the original sleep request to the host. The host may handle or ignore that request; this is not a general solution for host-initiated sleep.
 
 This future feature would require explicit user enablement and testing of the actual QMK keycode and OS behaviour. A sleep key is **a possible trigger**, not a guaranteed notification that the host will sleep, and should not be delayed unless that behaviour is wanted. No host-specific daemon, automatic shutdown interception, or power-loss hardware is planned.
+
+Since v0.5, the idle ebb (Section 7.4) performs the seaward withdrawal described in step 2, triggered by inactivity rather than a sleep key. Intercepting a sleep key remains Someday.
 
 **Keep the door open without feature creep:** effect/state calculation should not be hardwired to just the startup path, but v1.0 should implement only **startup arrival → continuous normal Shore** and safe power-state handling. Defer the `departure` transition and any key interception until there's a concrete reason to build them.
 
