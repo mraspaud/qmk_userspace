@@ -101,9 +101,10 @@ are multipliers in linear light, not HSV values.
   glow breathes across the underglow, one breath every 12 seconds: at the
   low point only the sea edge glows and everything else is off; breathing
   in, the glow spreads slowly to the beach, then draws back
-  (`SHORE_IDLE_GLOW 0` for darkness instead). At its low levels each LED
-  takes the nearest colour made of full and off channels only (the sand
-  becomes white, the sea blue), as mixed colours flick between hues there.
+  (`SHORE_IDLE_GLOW 0` for darkness instead). At its dimmest an LED shows
+  the nearest colour made of full and off channels only (the sand white, the
+  sea blue), as mixed colours flick between hues there, and it gains its own
+  colour steadily as it brightens (the sand turns yellow).
   The first key press brings the tide back over 5 seconds.
 - **Weather:** minutes of fast typing make the sea rougher: larger, faster
   and about twice as frequent waves, a stronger shimmer, slightly brighter.

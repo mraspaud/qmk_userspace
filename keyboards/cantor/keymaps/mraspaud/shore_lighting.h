@@ -197,47 +197,53 @@ static void shore_rgb_scaled(shore_linear_rgb_t rgb, float intensity,
 }
 
 #if SHORE_IDLE_GLOW
-// The low-light colour of a colour: the one made of full and off channels
-// only (each channel at the brightest one's value or 0) that is nearest in
-// hue, compared as 8-bit output at step SHORE_LOWLIGHT_TO.
-static shore_linear_rgb_t shore_lowlight_colour(shore_linear_rgb_t rgb) {
+// A colour's low-light ladder, below step SHORE_LOWLIGHT_STEP of its
+// brightest channel. At step 1 it is the nearest colour made of full and off
+// channels only (sand white, sea blue). The channels of that colour rise with
+// the brightest one up to their share at SHORE_LOWLIGHT_STEP, then hold; the
+// others join late, one step per step, so that they reach their share at the
+// same step. Every channel only rises, so the hue moves one way, from the
+// plain colour at step 1 to the LED's own at SHORE_LOWLIGHT_STEP.
+typedef struct {
+    uint8_t share[3]; // 8-bit output of each channel at SHORE_LOWLIGHT_STEP
+    uint8_t rise;     // channels lit from step 1: bit 0 red, 1 green, 2 blue
+} shore_lowlight_t;
+static shore_lowlight_t shore_lowlight_ladder(shore_linear_rgb_t rgb) {
+    shore_lowlight_t ladder = {{0, 0, 0}, 0};
     float top = rgb.r > rgb.g ? rgb.r : rgb.g;
     if (rgb.b > top) top = rgb.b;
-    if (top <= 0.0f) return rgb;
-    float at = shore_decode_u8(SHORE_LOWLIGHT_TO) / top;
+    if (top <= 0.0f) return ladder;
+    float at = shore_decode_u8(SHORE_LOWLIGHT_STEP) / top;
     float e[3] = {shore_encode_linear(rgb.r * at), shore_encode_linear(rgb.g * at), shore_encode_linear(rgb.b * at)};
-    uint8_t best = 7;
-    float best_cos2 = -1.0f;
-    for (uint8_t p = 1; p < 8; p++) { // bit 0 red, 1 green, 2 blue
+    float best = -1.0f;
+    for (uint8_t p = 1; p < 8; p++) { // the nearest full-and-off colour
         float dot = 0.0f, n = 0.0f;
         for (uint8_t c = 0; c < 3; c++)
             if (p & (1u << c)) { dot += e[c]; n += 1.0f; }
-        float cos2 = dot * dot / n; // the colour's own norm is the same for all
-        if (cos2 > best_cos2) { best_cos2 = cos2; best = p; }
+        if (dot * dot / n > best) { best = dot * dot / n; ladder.rise = p; }
     }
-    return (shore_linear_rgb_t){(best & 1u) ? top : 0.0f, (best & 2u) ? top : 0.0f, (best & 4u) ? top : 0.0f};
+    for (uint8_t c = 0; c < 3; c++) {
+        ladder.share[c] = (uint8_t)(e[c] + 0.5f);
+        if (ladder.share[c] >= SHORE_LOWLIGHT_STEP) ladder.rise |= 1u << c; // the brightest
+    }
+    return ladder;
 }
 
-// shore_rgb_scaled, moving the colour towards `low` (its low-light colour) by
-// `amount` as the LED's brightest channel goes from step SHORE_LOWLIGHT_FROM
-// down to SHORE_LOWLIGHT_TO. The move depends only on the step, so each step
-// still has one colour.
-static void shore_rgb_lowlight(shore_linear_rgb_t rgb, float intensity, shore_linear_rgb_t low, float amount,
+// shore_rgb_scaled with the low-light ladder, by `amount` (0..1). Everything
+// depends only on the step, so each step has one colour.
+static void shore_rgb_lowlight(shore_linear_rgb_t rgb, float intensity, shore_lowlight_t ladder, float amount,
                                uint8_t *r, uint8_t *g, uint8_t *b) {
-    float top = rgb.r > rgb.g ? rgb.r : rgb.g;
-    if (rgb.b > top) top = rgb.b;
-    if (amount > 0.0f && top > 0.0f) {
-        float step = (float)(uint8_t)(shore_encode_linear(top * intensity) + 0.5f);
-        float t = amount * (1.0f - shore_smooth((step - (float)SHORE_LOWLIGHT_TO) /
-                                                (float)(SHORE_LOWLIGHT_FROM - SHORE_LOWLIGHT_TO)));
-        float low_top = low.r > low.g ? low.r : low.g;
-        if (low.b > low_top) low_top = low.b;
-        float k = low_top > 0.0f ? top / low_top : 0.0f; // the low colour at the same peak
-        rgb.r += (low.r * k - rgb.r) * t;
-        rgb.g += (low.g * k - rgb.g) * t;
-        rgb.b += (low.b * k - rgb.b) * t;
-    }
     shore_rgb_scaled(rgb, intensity, r, g, b);
+    uint8_t *out[3] = {r, g, b};
+    uint8_t step = *r > *g ? *r : *g;
+    if (*b > step) step = *b;
+    if (amount <= 0.0f || step == 0 || step > SHORE_LOWLIGHT_STEP) return;
+    for (uint8_t c = 0; c < 3; c++) {
+        uint8_t share = ladder.share[c], low;
+        if (ladder.rise & (1u << c)) low = share < step ? share : step;
+        else low = share + step > SHORE_LOWLIGHT_STEP ? share + step - SHORE_LOWLIGHT_STEP : 0;
+        *out[c] = (uint8_t)((float)*out[c] + ((float)low - (float)*out[c]) * amount + 0.5f);
+    }
 }
 #endif
 
@@ -1031,12 +1037,12 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
 #if SHORE_IDLE_GLOW
         // The glow's low-light colour, from the palette colour without the
         // waves' shimmer, so it holds still while they fade.
-        shore_linear_rgb_t lowlight = {0};
+        shore_lowlight_t lowlight = {{0, 0, 0}, 0};
         bool use_lowlight = glow > 0.0f && !is_top;
         if (use_lowlight) {
             float still_chroma = 1.0f - language_level * (1.0f - SHORE_FLAG_CHROMA);
             shore_lab_t still = {colour.l, colour.a * still_chroma, colour.b * still_chroma};
-            lowlight = shore_lowlight_colour(shore_linear_from_lab(still));
+            lowlight = shore_lowlight_ladder(shore_linear_from_lab(still));
         }
 #endif
 

@@ -192,6 +192,15 @@ static void test_partial_return(void) {
 // fully off. Sea-edge LEDs, lit throughout, have no channel blinking between
 // 0 and on. Top LED dark, visibly breathing, and on the sea half below the
 // normal calm baseline.
+// cos^2 of the angle between two 8-bit colours (as light: proportional to
+// the bytes). As an LED brightens through the low-light steps, its angle from
+// its step-1 colour may only grow: this falls or holds.
+static double colour_cos2(const uint8_t *a, const uint8_t *b) {
+    double dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    double na = a[0] * a[0] + a[1] * a[1] + a[2] * a[2], nb = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+    return dot * dot / (na * nb);
+}
+
 static void idle_glow_side(bool left) {
     mock_left = left;
     start();
@@ -211,7 +220,8 @@ static void idle_glow_side(bool left) {
     memset(lo, 255, sizeof(lo));
     memset(hi, 0, sizeof(hi));
     int dark = 0;
-    bool low_light_mixed[7] = {false};
+    bool low_seen[7][SHORE_LOWLIGHT_STEP + 1] = {{false}};
+    uint8_t low_col[7][SHORE_LOWLIGHT_STEP + 1][3];
     for (uint32_t end = mock_ms + SHORE_IDLE_BREATH_MS; mock_ms < end;) {
         mock_flushed = false;
         run_for(FRAME, 0, 0);
@@ -222,11 +232,13 @@ static void idle_glow_side(bool left) {
                 if (mock_leds[i][c] < lo[i][c]) lo[i][c] = mock_leds[i][c];
                 if (mock_leds[i][c] > hi[i][c]) hi[i][c] = mock_leds[i][c];
             }
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 7; i++) { // the colour at each low step
             uint8_t *q = mock_leds[i], top = q[0] > q[1] ? q[0] : q[1];
             if (q[2] > top) top = q[2];
-            for (int c = 0; c < 3; c++)
-                if (top <= SHORE_LOWLIGHT_TO && q[c] && q[c] != top) low_light_mixed[i] = true;
+            if (top < 1 || top > SHORE_LOWLIGHT_STEP) continue;
+            if (low_seen[i][top]) assert(memcmp(low_col[i][top], q, 3) == 0); // one colour per step
+            memcpy(low_col[i][top], q, 3);
+            low_seen[i][top] = true;
         }
     }
     assert(left ? dark == 0 : dark > 0); // only the sea edge glows at the low point
@@ -237,9 +249,22 @@ static void idle_glow_side(bool left) {
         if (i != 6) assert(hi[i][0] || hi[i][1] || hi[i][2]); // every underglow LED breathes in
         uint8_t peak = hi[i][0] > hi[i][1] ? hi[i][0] : hi[i][1];
         if (hi[i][2] > peak) peak = hi[i][2];
-        if (i != 6 && peak <= SHORE_LOWLIGHT_TO) { // all in the low-light palette:
-            for (int c = 0; c < 3; c++) assert(hi[i][c] == 0 || hi[i][c] == peak); // full or off channels
-            assert(!low_light_mixed[i]);
+        // Low-light colours: full or off channels at step 1, and as the LED
+        // brightens no channel steps back and the hue moves one way only.
+        uint8_t last[3] = {0, 0, 0};
+        double cos2 = 1.0;
+        for (int st = 1; st <= SHORE_LOWLIGHT_STEP; st++) {
+            if (!low_seen[i][st]) continue;
+            for (int c = 0; c < 3; c++) {
+                if (st == 1) assert(low_col[i][st][c] <= 1);
+                assert(low_col[i][st][c] >= last[c]);
+                last[c] = low_col[i][st][c];
+            }
+            if (low_seen[i][1]) {
+                double now = colour_cos2(low_col[i][st], low_col[i][1]);
+                assert(now <= cos2 + 1e-9);
+                cos2 = now;
+            }
         }
         for (int c = 0; c < 3; c++) {
             if (lit_at_low_point) {
@@ -318,40 +343,40 @@ static void test_colour_steps(void) {
 }
 
 #if SHORE_IDLE_GLOW
-// The glow's low-light palette: below step SHORE_LOWLIGHT_TO an LED shows only
-// full and off channels, always the same ones; from SHORE_LOWLIGHT_FROM up its
-// own colour; and each step has one colour all the way.
+// The low-light ladder: at step 1 a full-and-off colour; up to step
+// SHORE_LOWLIGHT_STEP no channel steps back, so the hue moves one way only;
+// from that step, the plain colour; and each step has one colour all the way.
 static void test_low_light(void) {
     const uint32_t hexes[] = {SHORE_BASE_SEA_LED_1, SHORE_BASE_SEA_LED_3, SHORE_BASE_SEA_LED_7,
                               SHORE_BASE_BEACH_LED_1, SHORE_BASE_BEACH_LED_3, SHORE_BASE_BEACH_LED_7,
                               0x169B62, 0xFF883E, 0xFECC00, 0xEF4135, 0xFFFFFF};
     for (unsigned h = 0; h < sizeof(hexes) / sizeof(hexes[0]); h++) {
         shore_linear_rgb_t c = shore_linear_from_lab(shore_hex_to_lab(hexes[h]));
-        shore_linear_rgb_t low = shore_lowlight_colour(c);
-        uint8_t at_step[256][3], pattern = 0;
+        shore_lowlight_t ladder = shore_lowlight_ladder(c);
+        uint8_t at_step[256][3], prev[3] = {0};
         bool seen[256] = {false};
+        double cos2 = 1.0;
         for (int k = 0; k <= 100000; k++) {
             float in = (float)k / 100000.0f;
             uint8_t q[3], plain[3];
-            shore_rgb_lowlight(c, in, low, 1.0f, &q[0], &q[1], &q[2]);
+            shore_rgb_lowlight(c, in, ladder, 1.0f, &q[0], &q[1], &q[2]);
             shore_rgb_scaled(c, in, &plain[0], &plain[1], &plain[2]);
             uint8_t top = q[0] > q[1] ? q[0] : q[1];
             if (q[2] > top) top = q[2];
             if (seen[top]) assert(memcmp(at_step[top], q, 3) == 0);
             memcpy(at_step[top], q, 3);
             seen[top] = true;
-            if (top >= 1 && top <= SHORE_LOWLIGHT_TO) {
-                uint8_t p = 0;
-                for (int ch = 0; ch < 3; ch++) {
-                    assert(q[ch] == 0 || q[ch] == top);
-                    if (q[ch]) p |= 1u << ch;
-                }
-                if (!pattern) pattern = p;
-                assert(p == pattern);
+            for (int ch = 0; ch < 3; ch++) assert(q[ch] >= prev[ch]);
+            memcpy(prev, q, 3);
+            if (top == 1)
+                for (int ch = 0; ch < 3; ch++) assert(q[ch] == ((ladder.rise >> ch) & 1u));
+            if (top >= 1 && top <= SHORE_LOWLIGHT_STEP) { // the hue moves one way
+                double now = colour_cos2(q, at_step[1]);
+                assert(now <= cos2 + 1e-9);
+                cos2 = now;
             }
-            if (top >= SHORE_LOWLIGHT_FROM) assert(memcmp(q, plain, 3) == 0);
+            if (top >= SHORE_LOWLIGHT_STEP) assert(memcmp(q, plain, 3) == 0);
         }
-        assert(pattern);
     }
 }
 #endif
