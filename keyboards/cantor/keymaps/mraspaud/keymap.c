@@ -248,6 +248,12 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         case EU_QUOT:
         case EU_RSQU:
             if (record->event.pressed) {
+                if (keycode == MT_E && record->tap.count == 0) {
+                    // E held for Shift is not a vowel: like any other key,
+                    // it cancels the u (as N held for Shift does).
+                    q_pending = false;
+                    break;
+                }
                 const bool add_u = q_pending && TIMER_DIFF_16(record->event.time, q_time) <= QU_TIMEOUT;
                 q_pending = false;
                 if (add_u) {
