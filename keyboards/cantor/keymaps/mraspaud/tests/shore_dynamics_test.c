@@ -187,9 +187,11 @@ static void test_partial_return(void) {
 }
 
 #if SHORE_IDLE_GLOW
-// Over one breath with the tide out: never dark, no LED channel blinking
-// between 0 and on, top LED dark, visibly breathing, and on the sea half
-// below the normal calm baseline.
+// Over one breath with the tide out. At the low point only the sea edge
+// glows: the sea half is never dark, the beach half is; the other LEDs go
+// fully off. Sea-edge LEDs, lit throughout, have no channel blinking between
+// 0 and on. Top LED dark, visibly breathing, and on the sea half below the
+// normal calm baseline.
 static void idle_glow_side(bool left) {
     mock_left = left;
     start();
@@ -208,25 +210,33 @@ static void idle_glow_side(bool left) {
     uint8_t lo[7][3], hi[7][3];
     memset(lo, 255, sizeof(lo));
     memset(hi, 0, sizeof(hi));
+    int dark = 0;
     for (uint32_t end = mock_ms + SHORE_IDLE_BREATH_MS; mock_ms < end;) {
         mock_flushed = false;
         run_for(FRAME, 0, 0);
         if (!mock_flushed) continue;
-        assert(led_sum() > 0);
+        if (led_sum() == 0) dark++;
         for (int i = 0; i < 7; i++)
             for (int c = 0; c < 3; c++) {
                 if (mock_leds[i][c] < lo[i][c]) lo[i][c] = mock_leds[i][c];
                 if (mock_leds[i][c] > hi[i][c]) hi[i][c] = mock_leds[i][c];
             }
     }
+    assert(left ? dark == 0 : dark > 0); // only the sea edge glows at the low point
     bool breathing = false;
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < 7; i++) {
+        float low_point = i == 6 ? 0.0f : shore_idle_coverage(shore_from_sea(shore_u[i], left), shore_v[i], 0.0f);
         for (int c = 0; c < 3; c++) {
-            assert(lo[i][c] > 0 || hi[i][c] == 0); // no blinking channel
-            if (i == 6) assert(hi[i][c] == 0);     // top LED dark
+            if (low_point > 0.0f) {
+                assert(lo[i][c] > 0 || hi[i][c] == 0); // sea edge: no blinking channel
+            } else {
+                assert(lo[i][c] == 0);                 // elsewhere: fully off at the low point
+            }
+            if (i == 6) assert(hi[i][c] == 0);         // top LED dark
             if (hi[i][c] > lo[i][c]) breathing = true;
             if (left && i != 6) assert(hi[i][c] <= normal_lo[i][c]); // subtle
         }
+    }
     assert(breathing);
 }
 static void test_idle_glow_sea(void) { idle_glow_side(true); }
@@ -246,8 +256,8 @@ static void test_idle_reach(void) {
     int sea = 0, beach = 0, n = 0;
     for (uint32_t t = 0; t < SHORE_IDLE_BREATH_MS; t += 10, n++) {
         float reach = shore_idle_reach(t);
-        if (shore_tide_coverage(sea_x, 0.33f, reach) >= 0.5f) sea++;
-        if (shore_tide_coverage(beach_x, 0.33f, reach) >= 0.5f) beach++;
+        if (shore_idle_coverage(sea_x, 0.33f, reach) >= 0.5f) sea++;
+        if (shore_idle_coverage(beach_x, 0.33f, reach) >= 0.5f) beach++;
     }
     assert(sea * 2 > n);
     assert(beach > 0 && beach * 3 < n);

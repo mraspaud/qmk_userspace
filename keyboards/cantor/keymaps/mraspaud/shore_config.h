@@ -142,13 +142,17 @@
 #define SHORE_ENERGY_BRIGHTNESS       0.12f  // underglow maximum, +12%
 
 // Idle glow: once the tide is out, instead of going dark, a faint glow
-// breathes across the underglow: each breath rises at the sea edge, slowly
-// reaches the beach, and draws back. The top LEDs stay dark. 0 = dark.
+// breathes across the underglow. At the low point of each breath only the
+// sea edge glows faintly and everything else is off; breathing in, the glow
+// spreads to the beach, then draws back. The top LEDs stay dark. 0 = dark.
 #ifndef SHORE_IDLE_GLOW
 #    define SHORE_IDLE_GLOW           1
 #endif
 #define SHORE_IDLE_BREATH_MS          12000u // one breath
 #define SHORE_IDLE_BREATH_RISE        0.45f  // share of the breath spent reaching the beach
-#define SHORE_IDLE_GLOW_PEAK          0.5f   // peak, as a share of the sea-edge baseline
-#define SHORE_IDLE_GLOW_FLOOR         0.3f   // lowest level, as a share of the peak: never off
+#define SHORE_IDLE_GLOW_PEAK          0.3f   // peak, as a share of the sea-edge baseline
+// Where the glow's shoreline stops at the low point, in PCB half-widths from
+// the sea edge: 0.26 leaves the two sea-edge LEDs at ~30% of the peak, their
+// neighbours at ~10%, the rest off.
+#define SHORE_IDLE_GLOW_EDGE          0.26f
 #define SHORE_IDLE_GLOW_BLEND         0.10f  // fades in over the last 10% of the ebb

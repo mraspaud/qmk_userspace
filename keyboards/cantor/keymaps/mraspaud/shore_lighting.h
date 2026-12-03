@@ -695,13 +695,24 @@ static float shore_tide_at(uint32_t now, const shore_packet_t *p) {
 static float shore_tide_front(float tide) {
     return SHORE_TIDE_FRONT_DRY + (SHORE_TIDE_FRONT_FULL - SHORE_TIDE_FRONT_DRY) * tide;
 }
+// How much of an LED a feathered shoreline at `front` covers, 0..1.
+static float shore_front_coverage(float x, float y, float front) {
+    float tilted_x = x + SHORE_ENTRANCE_TILT * (y - 0.33f);
+    return shore_smooth((front - tilted_x + SHORE_ENTRANCE_LEAD) / SHORE_ENTRANCE_FEATHER);
+}
 static float shore_tide_coverage(float x, float y, float tide) {
     if (tide >= 1.0f) return 1.0f;
-    float tilted_x = x + SHORE_ENTRANCE_TILT * (y - 0.33f);
-    return shore_smooth((shore_tide_front(tide) - tilted_x + SHORE_ENTRANCE_LEAD) / SHORE_ENTRANCE_FEATHER);
+    return shore_front_coverage(x, y, shore_tide_front(tide));
 }
 
 #if SHORE_IDLE_GLOW
+// The idle glow's own shoreline: at reach 0 it stops just inside the sea edge
+// (SHORE_IDLE_GLOW_EDGE), at reach 1 it is past the beach.
+static float shore_idle_coverage(float x, float y, float reach) {
+    float front = SHORE_IDLE_GLOW_EDGE + (SHORE_TIDE_FRONT_FULL - SHORE_IDLE_GLOW_EDGE) * reach;
+    return shore_front_coverage(x, y, front);
+}
+
 // The idle glow's reach, 0..1, over one breath: it eases out to the beach,
 // then back to the sea edge, more slowly. Both halves read the same clock.
 static float shore_idle_reach(uint32_t now) {
@@ -933,13 +944,11 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         float level = (min + (max-min)*shore_clamp(f,0.0f,1.0f)) * coverage;
         if (is_top) level = shore_clamp(level,0.0f,SHORE_TOP_OUTPUT_CAP);
 #if SHORE_IDLE_GLOW
-        // The idle glow (underglow only): a faint, slow tide of its own,
-        // between a floor and a peak relative to the sea-edge baseline.
+        // The idle glow (underglow only): a faint, slow tide of its own, up
+        // to a peak relative to the sea-edge baseline.
         float glow_peak = SHORE_IDLE_GLOW_PEAK * under_min_sea;
         if (glow > 0.0f && !is_top) {
-            float reached = shore_tide_coverage(x, shore_v[i], glow_reach);
-            float glow_level = glow * glow_peak *
-                (SHORE_IDLE_GLOW_FLOOR + (1.0f - SHORE_IDLE_GLOW_FLOOR) * reached);
+            float glow_level = glow * glow_peak * shore_idle_coverage(x, shore_v[i], glow_reach);
             if (glow_level > level) level = glow_level;
         }
 #endif
@@ -968,11 +977,14 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         shore_linear_rgb_t linear = shore_linear_from_lab(colour);
         shore_rgb_scaled(linear, level, &r,&g,&b);
 #if SHORE_IDLE_GLOW
-        if (idle && !is_top) {
-            // At these levels a channel rounding between 0 and 1 would blink
-            // with each breath: one too dim to stay lit at the floor stays off.
+        float low_point = idle && !is_top ? shore_idle_coverage(x, shore_v[i], 0.0f) : 0.0f;
+        if (low_point > 0.0f) {
+            // A sea-edge LED, lit through the whole breath: a channel rounding
+            // between 0 and 1 would blink with each breath, so one too dim to
+            // stay lit at the low point stays off. The other LEDs fade up from
+            // off and back, as in the ebb.
             uint8_t fr, fg, fb;
-            shore_rgb_scaled(linear, glow_peak * SHORE_IDLE_GLOW_FLOOR, &fr, &fg, &fb);
+            shore_rgb_scaled(linear, glow_peak * low_point, &fr, &fg, &fb);
             if (!fr) r = 0;
             if (!fg) g = 0;
             if (!fb) b = 0;

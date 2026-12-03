@@ -98,10 +98,11 @@ are multipliers in linear light, not HSV values.
   colour transitions. On the symbol and nav layers the top LEDs brighten.
 - **Tide:** after 4 minutes without a key press the sea recedes towards the
   sea edge, the beach drying first, and is out at 10 minutes. Then a faint
-  glow breathes across the underglow, one breath every 12 seconds: it rises
-  at the sea edge, slowly reaches the beach, and draws back, never going
-  fully off (`SHORE_IDLE_GLOW 0` for darkness instead). The first key press
-  brings the tide back over 5 seconds.
+  glow breathes across the underglow, one breath every 12 seconds: at the
+  low point only the sea edge glows and everything else is off; breathing
+  in, the glow spreads slowly to the beach, then draws back
+  (`SHORE_IDLE_GLOW 0` for darkness instead). The first key press brings
+  the tide back over 5 seconds.
 - **Weather:** minutes of fast typing make the sea rougher: larger, faster
   and about twice as frequent waves, a stronger shimmer, slightly brighter.
   It calms over a few minutes; a few seconds of typing have no visible
@@ -143,8 +144,9 @@ gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Itests/stubs tests/sh
 running masters, glitches, contact bounce). `host_test.c` covers Shore's USB
 gating, entrance, frame throttling, top-layer response and suspend.
 `shore_dynamics_test.c` covers the tide (bounds, ebb, return), the idle glow
-(never dark, no blinking LED channel, top LEDs dark, below the normal
-baseline, reaching the beach only near the top of each breath), typing energy
+(only the sea edge lit at the low point, no blinking LED channel there, top
+LEDs dark, below the normal baseline, reaching the beach only near the top of
+each breath), typing energy
 (a short burst versus sustained typing) and the split: a secondary fed only
 the master's packets must render identical frames, through typing, a layer
 change, the ebb and the return. None simulates the real serial transport.
