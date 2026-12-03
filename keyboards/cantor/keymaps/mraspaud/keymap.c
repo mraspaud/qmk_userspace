@@ -181,6 +181,13 @@ bool caps_word_press_user(uint16_t keycode) {
 }
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+#ifdef RGBLIGHT_ENABLE
+    // Every key press feeds the lighting: the tide and the typing energy.
+    // First, since some keys below return early.
+    if (record->event.pressed) {
+        shore_note_key();
+    }
+#endif
     switch (keycode) {
         case CKC_TLD:
             // Tilde as a single tap, so that the Shift inside it does not leak
