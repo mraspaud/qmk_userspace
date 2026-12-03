@@ -153,7 +153,7 @@ Required tunables include:
 
 All values and their units/ranges must be documented and adjustable in one configuration area. The precise electrical-to-perceptual brightness mapping remains a calibration decision. A common scalar applied indiscriminately to sRGB bytes is not automatically perceptually uniform: the pipeline should respect colour-space encoding and avoid accidental double gamma correction.
 
-**No temporal dithering in v1.** Earlier tests produced visible trembling. At low brightness, 8-bit WS2812 quantisation may remain visible; mitigate first through curve shape, an adequate baseline, and update cadence; assess optical diffusion only after a physical case exists.
+**No temporal dithering in v1.** Earlier tests produced visible trembling. At low brightness, 8-bit WS2812 quantisation may remain visible; mitigate first through curve shape, an adequate baseline, and update cadence; assess optical diffusion only after a physical case exists. Quantisation must not shift the hue (v0.6): only an LED's brightest channel is rounded, and the other channels take their exact share at that step, so an LED's colour changes only when its brightness steps, and every channel follows the brightest one up and down.
 
 ## 5. Animation framework
 

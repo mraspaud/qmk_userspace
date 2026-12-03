@@ -267,6 +267,43 @@ static void test_idle_reach(void) {
 }
 #endif
 
+// Quantised colours: an LED's colour depends only on the step of its
+// brightest channel, every channel follows that channel up, and the hue holds
+// as well as the 8-bit steps allow (byte vectors, as the WS2812's light is
+// proportional to its bytes).
+static float hue_error(const uint8_t *q, float er, float eg, float eb) {
+    float dot = q[0] * er + q[1] * eg + q[2] * eb;
+    float nq = q[0] * q[0] + q[1] * q[1] + q[2] * q[2], ne = er * er + eg * eg + eb * eb;
+    return 1.0f - dot * dot / (nq * ne); // sin^2 of the angle
+}
+static void test_colour_steps(void) {
+    const uint32_t hexes[] = {SHORE_BASE_SEA_LED_1, SHORE_BASE_SEA_LED_3, SHORE_BASE_SEA_LED_7,
+                              SHORE_BASE_BEACH_LED_1, SHORE_BASE_BEACH_LED_3, SHORE_BASE_BEACH_LED_7,
+                              0x169B62, 0xFF883E, 0xFECC00, 0xEF4135, 0xFFFFFF};
+    for (unsigned h = 0; h < sizeof(hexes) / sizeof(hexes[0]); h++) {
+        shore_linear_rgb_t c = shore_linear_from_lab(shore_hex_to_lab(hexes[h]));
+        uint8_t prev[3] = {0}, at_step[256][3];
+        bool seen[256] = {false};
+        for (int k = 0; k <= 100000; k++) {
+            float in = (float)k / 100000.0f;
+            uint8_t q[3];
+            shore_rgb_scaled(c, in, &q[0], &q[1], &q[2]);
+            uint8_t top = q[0] > q[1] ? q[0] : q[1];
+            if (q[2] > top) top = q[2];
+            for (int ch = 0; ch < 3; ch++) assert(q[ch] >= prev[ch]); // follows up
+            memcpy(prev, q, 3);
+            if (seen[top]) assert(memcmp(at_step[top], q, 3) == 0); // one colour per step
+            memcpy(at_step[top], q, 3);
+            seen[top] = true;
+            if (top >= 3) { // the hue within 8 degrees
+                float e = hue_error(q, shore_encode_linear(c.r * in), shore_encode_linear(c.g * in),
+                                    shore_encode_linear(c.b * in));
+                assert(e <= 0.0194f); // sin^2(8 degrees)
+            }
+        }
+    }
+}
+
 // The secondary renders exactly the master's frames from the packets alone.
 typedef struct {
     uint8_t npk, flushed;
@@ -367,7 +404,8 @@ int main(void) {
     run("idle glow, beach half", test_idle_glow_beach);
     run("idle glow reach", test_idle_reach);
 #endif
+    run("colour steps", test_colour_steps);
     run("split identity", test_split_identity);
-    printf("PASS: tide, typing energy, split identity\n");
+    printf("PASS: tide, typing energy, colour steps, split identity\n");
     return 0;
 }

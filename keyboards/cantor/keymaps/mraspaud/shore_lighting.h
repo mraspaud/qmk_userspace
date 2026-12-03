@@ -143,14 +143,14 @@ static float shore_sin_ms(uint32_t ms, uint32_t period) {
 
 // LINEAR sRGB conversion. The light field is applied to linear light, not
 // to gamma-encoded sRGB bytes. Clamp any out-of-gamut intermediate channel.
-static uint8_t shore_encode_linear(float v) {
+static float shore_encode_linear(float v) {
     v = shore_clamp(v, 0.0f, 1.0f);
     float index = v * 256.0f;
     uint16_t i = (uint16_t)index;
     float f = index - (float)i;
     uint8_t lo = shore_gamma_u8[i];
     uint8_t hi = shore_gamma_u8[i < 256 ? i + 1 : 256];
-    return (uint8_t)(lo + ((float)hi - (float)lo)*f + 0.5f);
+    return lo + ((float)hi - (float)lo)*f;
 }
 typedef struct { float r, g, b; } shore_linear_rgb_t;
 static shore_linear_rgb_t shore_linear_from_lab(shore_lab_t lab) {
@@ -164,11 +164,36 @@ static shore_linear_rgb_t shore_linear_from_lab(shore_lab_t lab) {
         -0.0041960863f*l - 0.7034186147f*m + 1.7076147010f*s
     };
 }
+// The linear value that encodes to `e` (the inverse of shore_encode_linear).
+static float shore_decode_u8(float e) {
+    uint16_t lo = 0, hi = 256; // shore_gamma_u8[lo] <= e <= shore_gamma_u8[hi]
+    while (hi - lo > 1) {
+        uint16_t mid = (lo + hi) / 2;
+        if (shore_gamma_u8[mid] <= e) lo = mid; else hi = mid;
+    }
+    float span = (float)shore_gamma_u8[hi] - (float)shore_gamma_u8[lo];
+    float f = span > 0.0f ? (e - (float)shore_gamma_u8[lo]) / span : 0.0f;
+    return ((float)lo + f) / 256.0f;
+}
+
+// Rounding each channel on its own shifts the hue whenever one channel steps
+// and the others do not, which is plain to see at low levels, where a step is
+// a large share of the value. So only the brightest channel is rounded, and
+// the colour is the exact one at the intensity where that channel lands on
+// its step: it changes only when the brightest channel steps, and every
+// channel follows that channel up and down.
 static void shore_rgb_scaled(shore_linear_rgb_t rgb, float intensity,
                              uint8_t *r, uint8_t *g, uint8_t *b) {
-    *r = shore_encode_linear(rgb.r * intensity);
-    *g = shore_encode_linear(rgb.g * intensity);
-    *b = shore_encode_linear(rgb.b * intensity);
+    float top = rgb.r > rgb.g ? rgb.r : rgb.g;
+    if (rgb.b > top) top = rgb.b;
+    *r = *g = *b = 0;
+    if (top <= 0.0f || intensity <= 0.0f) return;
+    uint8_t step = (uint8_t)(shore_encode_linear(top * intensity) + 0.5f);
+    if (step == 0) return;
+    float at_step = shore_decode_u8(step) / top;
+    *r = (uint8_t)(shore_encode_linear(rgb.r * at_step) + 0.5f);
+    *g = (uint8_t)(shore_encode_linear(rgb.g * at_step) + 0.5f);
+    *b = (uint8_t)(shore_encode_linear(rgb.b * at_step) + 0.5f);
 }
 
 static float shore_morph_progress(uint32_t now, uint32_t start, uint32_t duration) {

@@ -112,6 +112,10 @@ are multipliers in linear light, not HSV values.
   a 250 ms heartbeat (`SHORE_SYNC`), and at once when a wave starts or the
   tide returns. The secondary goes dark after 1.2 s without one.
 - At most one WS2812 update per half every 34 ms (~29.4 fps).
+- Colours hold their hue at low brightness: only an LED's brightest channel
+  is rounded to 8 bits, and the others take their exact share at that step,
+  so the colour changes only when the brightness steps. The very dimmest
+  steps (1 and 2 out of 255) can still be up to ~20° off.
 - LEDs are dark when USB is not configured or suspended.
 
 To try the tide and the weather without waiting, build with them 20 times
@@ -147,6 +151,7 @@ gating, entrance, frame throttling, top-layer response and suspend.
 (only the sea edge lit at the low point, no blinking LED channel there, top
 LEDs dark, below the normal baseline, reaching the beach only near the top of
 each breath), typing energy
-(a short burst versus sustained typing) and the split: a secondary fed only
+(a short burst versus sustained typing), colour steps (one colour per
+brightness step, the hue held at low levels) and the split: a secondary fed only
 the master's packets must render identical frames, through typing, a layer
 change, the ebb and the return. None simulates the real serial transport.
