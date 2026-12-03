@@ -33,6 +33,38 @@ the half's EEPROM, which lets either half be the one plugged into USB. Plug
 only the half you flash into USB (the TRRS cable can stay connected), and put
 it in its bootloader once the command waits for it (see below).
 
+### With `flash.py`
+
+Plug in the half to flash and run:
+
+```sh
+./flash.py
+```
+
+It asks the keyboard which keyboard it is and which half is plugged in, runs
+the matching command below, and tells you how to enter the bootloader.
+`./flash.py --dry-run` only prints the command; arguments after `--` go to
+`qmk flash`. For the Cantor Pro it uses the QMK tree in `$CANTOR_PRO_QMK`
+(default `~/vial-qmk`), or `--pro-tree`.
+
+How it works: the firmware answers a read-only identification request over
+Raw HID (see `raw_hid_receive()` in `keymap.c`); nothing the keyboard
+receives changes its state, and entering the bootloader stays manual. It
+needs Linux and plain Python 3, and the keyboard must already run firmware
+from this userspace with Raw HID: flash once by hand first. To use it
+without root, install the udev rule, which opens only the Raw HID interface,
+not the ones carrying key presses:
+
+```sh
+sudo cp udev/60-cantor-raw-hid.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+```
+
+then unplug and replug the keyboard. Its tests run without a keyboard:
+`python3 -m unittest tests/test_flash.py`.
+
+### By hand
+
 Classic Cantor, with upstream QMK as `qmk config user.qmk_home`:
 
 ```sh
