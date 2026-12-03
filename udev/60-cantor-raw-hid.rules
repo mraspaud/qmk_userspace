@@ -1,0 +1,21 @@
+# Cantor keyboards (this userspace): let the logged-in user open the Raw HID
+# interface, which flash.py uses to ask which keyboard and half is plugged in.
+# Only interface 1, QMK's fixed Raw HID interface: the interfaces carrying
+# key presses stay root-only. The vendor/product and the interface number sit
+# on different devices in sysfs, so they are matched in two steps (udev needs
+# all ATTRS of one rule to match on the same device).
+#
+# Install:
+#   sudo cp udev/60-cantor-raw-hid.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+# then unplug and replug the keyboard.
+
+SUBSYSTEM!="hidraw", GOTO="cantor_end"
+ATTRS{idVendor}=="feed", ATTRS{idProduct}=="0000", GOTO="cantor_keyboard"
+ATTRS{idVendor}=="1209", ATTRS{idProduct}=="4204", GOTO="cantor_keyboard"
+GOTO="cantor_end"
+
+LABEL="cantor_keyboard"
+ATTRS{bInterfaceNumber}=="01", TAG+="uaccess"
+
+LABEL="cantor_end"

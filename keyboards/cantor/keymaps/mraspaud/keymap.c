@@ -1,7 +1,9 @@
 // Copyright 2025 Martin Raspaud (@mraspaud)
 // SPDX-License-Identifier: GPL-2.0
 #include QMK_KEYBOARD_H
+#include <string.h>
 #include "keymap_extras/keymap_eurkey.h"
+#include "raw_hid.h"
 
 enum layers {
     L_BASE = 0,
@@ -608,3 +610,33 @@ bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode
     return true;
 }
 
+
+// Identification over Raw HID, for flash.py: which keyboard this firmware was
+// built for and which half answers (the one plugged into USB). Read-only:
+// the keyboard only answers, nothing it receives changes any state.
+//
+// Request: "CID" in the first three bytes. Reply, 32 bytes:
+//   0-2  "CID"
+//   3    protocol version (1)
+//   4    'L' or 'R': the side this half stores in its EEPROM
+//   5-31 the QMK build target, e.g. "cantor" or "42keebs/cantor_pro/v3/left",
+//        zero-padded (not terminated if it fills all 27 bytes)
+// Anything else gets 32 zero bytes back.
+#define CANTOR_ID_VERSION 1
+#define CANTOR_ID_SIZE 32  // QMK's Raw HID report size
+
+void raw_hid_receive(uint8_t *data, uint8_t length) {
+    uint8_t reply[CANTOR_ID_SIZE] = {0};
+    if (length >= 3 && data[0] == 'C' && data[1] == 'I' && data[2] == 'D') {
+        reply[0] = 'C';
+        reply[1] = 'I';
+        reply[2] = 'D';
+        reply[3] = CANTOR_ID_VERSION;
+        reply[4] = is_keyboard_left() ? 'L' : 'R';
+        static const char target[] = QMK_KEYBOARD;
+        size_t n = sizeof(target) - 1;
+        if (n > sizeof(reply) - 5) n = sizeof(reply) - 5;
+        memcpy(&reply[5], target, n);
+    }
+    raw_hid_send(reply, sizeof(reply));
+}
