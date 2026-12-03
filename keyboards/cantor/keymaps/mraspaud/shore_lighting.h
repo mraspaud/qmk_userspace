@@ -983,11 +983,15 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
             // between 0 and 1 would blink with each breath, so one too dim to
             // stay lit at the low point stays off. The other LEDs fade up from
             // off and back, as in the ebb.
+            // An LED whose channels all round to 0 at the low point is off
+            // there, and fades up like the others.
             uint8_t fr, fg, fb;
             shore_rgb_scaled(linear, glow_peak * low_point, &fr, &fg, &fb);
-            if (!fr) r = 0;
-            if (!fg) g = 0;
-            if (!fb) b = 0;
+            if (fr || fg || fb) {
+                if (!fr) r = 0;
+                if (!fg) g = 0;
+                if (!fb) b = 0;
+            }
         }
 #endif
         rgblight_driver.set_color(i,r,g,b); // BUFFER ONLY, no flush

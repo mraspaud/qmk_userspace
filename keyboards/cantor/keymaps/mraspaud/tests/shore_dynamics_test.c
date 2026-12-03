@@ -226,10 +226,13 @@ static void idle_glow_side(bool left) {
     bool breathing = false;
     for (int i = 0; i < 7; i++) {
         float low_point = i == 6 ? 0.0f : shore_idle_coverage(shore_from_sea(shore_u[i], left), shore_v[i], 0.0f);
+        bool lit_at_low_point = lo[i][0] || lo[i][1] || lo[i][2];
+        if (i != 6) assert(hi[i][0] || hi[i][1] || hi[i][2]); // every underglow LED breathes in
         for (int c = 0; c < 3; c++) {
-            if (low_point > 0.0f) {
+            if (lit_at_low_point) {
+                assert(low_point > 0.0f);
                 assert(lo[i][c] > 0 || hi[i][c] == 0); // sea edge: no blinking channel
-            } else {
+            } else if (low_point == 0.0f) {
                 assert(lo[i][c] == 0);                 // elsewhere: fully off at the low point
             }
             if (i == 6) assert(hi[i][c] == 0);         // top LED dark
