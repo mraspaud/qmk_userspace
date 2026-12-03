@@ -196,6 +196,51 @@ static void shore_rgb_scaled(shore_linear_rgb_t rgb, float intensity,
     *b = (uint8_t)(shore_encode_linear(rgb.b * at_step) + 0.5f);
 }
 
+#if SHORE_IDLE_GLOW
+// The low-light colour of a colour: the one made of full and off channels
+// only (each channel at the brightest one's value or 0) that is nearest in
+// hue, compared as 8-bit output at step SHORE_LOWLIGHT_TO.
+static shore_linear_rgb_t shore_lowlight_colour(shore_linear_rgb_t rgb) {
+    float top = rgb.r > rgb.g ? rgb.r : rgb.g;
+    if (rgb.b > top) top = rgb.b;
+    if (top <= 0.0f) return rgb;
+    float at = shore_decode_u8(SHORE_LOWLIGHT_TO) / top;
+    float e[3] = {shore_encode_linear(rgb.r * at), shore_encode_linear(rgb.g * at), shore_encode_linear(rgb.b * at)};
+    uint8_t best = 7;
+    float best_cos2 = -1.0f;
+    for (uint8_t p = 1; p < 8; p++) { // bit 0 red, 1 green, 2 blue
+        float dot = 0.0f, n = 0.0f;
+        for (uint8_t c = 0; c < 3; c++)
+            if (p & (1u << c)) { dot += e[c]; n += 1.0f; }
+        float cos2 = dot * dot / n; // the colour's own norm is the same for all
+        if (cos2 > best_cos2) { best_cos2 = cos2; best = p; }
+    }
+    return (shore_linear_rgb_t){(best & 1u) ? top : 0.0f, (best & 2u) ? top : 0.0f, (best & 4u) ? top : 0.0f};
+}
+
+// shore_rgb_scaled, moving the colour towards `low` (its low-light colour) by
+// `amount` as the LED's brightest channel goes from step SHORE_LOWLIGHT_FROM
+// down to SHORE_LOWLIGHT_TO. The move depends only on the step, so each step
+// still has one colour.
+static void shore_rgb_lowlight(shore_linear_rgb_t rgb, float intensity, shore_linear_rgb_t low, float amount,
+                               uint8_t *r, uint8_t *g, uint8_t *b) {
+    float top = rgb.r > rgb.g ? rgb.r : rgb.g;
+    if (rgb.b > top) top = rgb.b;
+    if (amount > 0.0f && top > 0.0f) {
+        float step = (float)(uint8_t)(shore_encode_linear(top * intensity) + 0.5f);
+        float t = amount * (1.0f - shore_smooth((step - (float)SHORE_LOWLIGHT_TO) /
+                                                (float)(SHORE_LOWLIGHT_FROM - SHORE_LOWLIGHT_TO)));
+        float low_top = low.r > low.g ? low.r : low.g;
+        if (low.b > low_top) low_top = low.b;
+        float k = low_top > 0.0f ? top / low_top : 0.0f; // the low colour at the same peak
+        rgb.r += (low.r * k - rgb.r) * t;
+        rgb.g += (low.g * k - rgb.g) * t;
+        rgb.b += (low.b * k - rgb.b) * t;
+    }
+    shore_rgb_scaled(rgb, intensity, r, g, b);
+}
+#endif
+
 static float shore_morph_progress(uint32_t now, uint32_t start, uint32_t duration) {
     uint32_t elapsed = now - start;
     return elapsed >= duration ? 1.0f : shore_smooth((float)elapsed/(float)duration);
@@ -983,6 +1028,17 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         // LED 7 always uses the current language/base palette, even on NAV/SYM.
         shore_lab_t colour = is_top ? top : ((i == 0 || i == 5) ? centre : base);
         colour = shore_apply_base_palette(colour, i, left, language_level);
+#if SHORE_IDLE_GLOW
+        // The glow's low-light colour, from the palette colour without the
+        // waves' shimmer, so it holds still while they fade.
+        shore_linear_rgb_t lowlight = {0};
+        bool use_lowlight = glow > 0.0f && !is_top;
+        if (use_lowlight) {
+            float still_chroma = 1.0f - language_level * (1.0f - SHORE_FLAG_CHROMA);
+            shore_lab_t still = {colour.l, colour.a * still_chroma, colour.b * still_chroma};
+            lowlight = shore_lowlight_colour(shore_linear_from_lab(still));
+        }
+#endif
 
         // The same flag desaturation and gentle Shore-driven chromatic motion
         // apply whether or not a transient layer is held. Only brightness changes.
@@ -1001,7 +1057,12 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         colour.b = b_ch + angle * a_ch;
 
         shore_linear_rgb_t linear = shore_linear_from_lab(colour);
+#if SHORE_IDLE_GLOW
+        if (use_lowlight) shore_rgb_lowlight(linear, level, lowlight, glow, &r, &g, &b);
+        else shore_rgb_scaled(linear, level, &r,&g,&b);
+#else
         shore_rgb_scaled(linear, level, &r,&g,&b);
+#endif
 #if SHORE_IDLE_GLOW
         float low_point = idle && !is_top ? shore_idle_coverage(x, shore_v[i], 0.0f) : 0.0f;
         if (low_point > 0.0f) {
@@ -1012,7 +1073,7 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
             // An LED whose channels all round to 0 at the low point is off
             // there, and fades up like the others.
             uint8_t fr, fg, fb;
-            shore_rgb_scaled(linear, glow_peak * low_point, &fr, &fg, &fb);
+            shore_rgb_lowlight(linear, glow_peak * low_point, lowlight, glow, &fr, &fg, &fb);
             if (fr || fg || fb) {
                 if (!fr) r = 0;
                 if (!fg) g = 0;

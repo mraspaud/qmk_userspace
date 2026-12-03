@@ -211,6 +211,7 @@ static void idle_glow_side(bool left) {
     memset(lo, 255, sizeof(lo));
     memset(hi, 0, sizeof(hi));
     int dark = 0;
+    bool low_light_mixed[7] = {false};
     for (uint32_t end = mock_ms + SHORE_IDLE_BREATH_MS; mock_ms < end;) {
         mock_flushed = false;
         run_for(FRAME, 0, 0);
@@ -221,6 +222,12 @@ static void idle_glow_side(bool left) {
                 if (mock_leds[i][c] < lo[i][c]) lo[i][c] = mock_leds[i][c];
                 if (mock_leds[i][c] > hi[i][c]) hi[i][c] = mock_leds[i][c];
             }
+        for (int i = 0; i < 7; i++) {
+            uint8_t *q = mock_leds[i], top = q[0] > q[1] ? q[0] : q[1];
+            if (q[2] > top) top = q[2];
+            for (int c = 0; c < 3; c++)
+                if (top <= SHORE_LOWLIGHT_TO && q[c] && q[c] != top) low_light_mixed[i] = true;
+        }
     }
     assert(left ? dark == 0 : dark > 0); // only the sea edge glows at the low point
     bool breathing = false;
@@ -228,6 +235,12 @@ static void idle_glow_side(bool left) {
         float low_point = i == 6 ? 0.0f : shore_idle_coverage(shore_from_sea(shore_u[i], left), shore_v[i], 0.0f);
         bool lit_at_low_point = lo[i][0] || lo[i][1] || lo[i][2];
         if (i != 6) assert(hi[i][0] || hi[i][1] || hi[i][2]); // every underglow LED breathes in
+        uint8_t peak = hi[i][0] > hi[i][1] ? hi[i][0] : hi[i][1];
+        if (hi[i][2] > peak) peak = hi[i][2];
+        if (i != 6 && peak <= SHORE_LOWLIGHT_TO) { // all in the low-light palette:
+            for (int c = 0; c < 3; c++) assert(hi[i][c] == 0 || hi[i][c] == peak); // full or off channels
+            assert(!low_light_mixed[i]);
+        }
         for (int c = 0; c < 3; c++) {
             if (lit_at_low_point) {
                 assert(low_point > 0.0f);
@@ -303,6 +316,45 @@ static void test_colour_steps(void) {
         }
     }
 }
+
+#if SHORE_IDLE_GLOW
+// The glow's low-light palette: below step SHORE_LOWLIGHT_TO an LED shows only
+// full and off channels, always the same ones; from SHORE_LOWLIGHT_FROM up its
+// own colour; and each step has one colour all the way.
+static void test_low_light(void) {
+    const uint32_t hexes[] = {SHORE_BASE_SEA_LED_1, SHORE_BASE_SEA_LED_3, SHORE_BASE_SEA_LED_7,
+                              SHORE_BASE_BEACH_LED_1, SHORE_BASE_BEACH_LED_3, SHORE_BASE_BEACH_LED_7,
+                              0x169B62, 0xFF883E, 0xFECC00, 0xEF4135, 0xFFFFFF};
+    for (unsigned h = 0; h < sizeof(hexes) / sizeof(hexes[0]); h++) {
+        shore_linear_rgb_t c = shore_linear_from_lab(shore_hex_to_lab(hexes[h]));
+        shore_linear_rgb_t low = shore_lowlight_colour(c);
+        uint8_t at_step[256][3], pattern = 0;
+        bool seen[256] = {false};
+        for (int k = 0; k <= 100000; k++) {
+            float in = (float)k / 100000.0f;
+            uint8_t q[3], plain[3];
+            shore_rgb_lowlight(c, in, low, 1.0f, &q[0], &q[1], &q[2]);
+            shore_rgb_scaled(c, in, &plain[0], &plain[1], &plain[2]);
+            uint8_t top = q[0] > q[1] ? q[0] : q[1];
+            if (q[2] > top) top = q[2];
+            if (seen[top]) assert(memcmp(at_step[top], q, 3) == 0);
+            memcpy(at_step[top], q, 3);
+            seen[top] = true;
+            if (top >= 1 && top <= SHORE_LOWLIGHT_TO) {
+                uint8_t p = 0;
+                for (int ch = 0; ch < 3; ch++) {
+                    assert(q[ch] == 0 || q[ch] == top);
+                    if (q[ch]) p |= 1u << ch;
+                }
+                if (!pattern) pattern = p;
+                assert(p == pattern);
+            }
+            if (top >= SHORE_LOWLIGHT_FROM) assert(memcmp(q, plain, 3) == 0);
+        }
+        assert(pattern);
+    }
+}
+#endif
 
 // The secondary renders exactly the master's frames from the packets alone.
 typedef struct {
@@ -405,7 +457,10 @@ int main(void) {
     run("idle glow reach", test_idle_reach);
 #endif
     run("colour steps", test_colour_steps);
+#if SHORE_IDLE_GLOW
+    run("low-light colours", test_low_light);
+#endif
     run("split identity", test_split_identity);
-    printf("PASS: tide, typing energy, colour steps, split identity\n");
+    printf("PASS: tide, typing energy, colour steps, low-light colours, split identity\n");
     return 0;
 }

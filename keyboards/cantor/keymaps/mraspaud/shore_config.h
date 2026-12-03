@@ -156,3 +156,11 @@
 // neighbours at ~10%, the rest off.
 #define SHORE_IDLE_GLOW_EDGE          0.26f
 #define SHORE_IDLE_GLOW_BLEND         0.10f  // fades in over the last 10% of the ebb
+// Low-light palette: at the glow's low levels an LED has too few 8-bit steps
+// for a mixed colour (sand flicks between green and yellow as the channels
+// step), so its colour moves to the nearest one made of full and off channels
+// only (blue, cyan, white, yellow...), which holds exactly at every step. The
+// move starts when the LED's brightest channel goes below step FROM (of 255)
+// and is complete at step TO.
+#define SHORE_LOWLIGHT_FROM           12
+#define SHORE_LOWLIGHT_TO             6

@@ -101,8 +101,10 @@ are multipliers in linear light, not HSV values.
   glow breathes across the underglow, one breath every 12 seconds: at the
   low point only the sea edge glows and everything else is off; breathing
   in, the glow spreads slowly to the beach, then draws back
-  (`SHORE_IDLE_GLOW 0` for darkness instead). The first key press brings
-  the tide back over 5 seconds.
+  (`SHORE_IDLE_GLOW 0` for darkness instead). At its low levels each LED
+  takes the nearest colour made of full and off channels only (the sand
+  becomes white, the sea blue), as mixed colours flick between hues there.
+  The first key press brings the tide back over 5 seconds.
 - **Weather:** minutes of fast typing make the sea rougher: larger, faster
   and about twice as frequent waves, a stronger shimmer, slightly brighter.
   It calms over a few minutes; a few seconds of typing have no visible
@@ -152,6 +154,7 @@ gating, entrance, frame throttling, top-layer response and suspend.
 LEDs dark, below the normal baseline, reaching the beach only near the top of
 each breath), typing energy
 (a short burst versus sustained typing), colour steps (one colour per
-brightness step, the hue held at low levels) and the split: a secondary fed only
+brightness step, the hue held at low levels, the glow's low-light palette)
+and the split: a secondary fed only
 the master's packets must render identical frames, through typing, a layer
 change, the ebb and the return. None simulates the real serial transport.
