@@ -701,6 +701,16 @@ static float shore_tide_coverage(float x, float y, float tide) {
     return shore_smooth((shore_tide_front(tide) - tilted_x + SHORE_ENTRANCE_LEAD) / SHORE_ENTRANCE_FEATHER);
 }
 
+#if SHORE_IDLE_GLOW
+// The idle glow's reach, 0..1, over one breath: it eases out to the beach,
+// then back to the sea edge, more slowly. Both halves read the same clock.
+static float shore_idle_reach(uint32_t now) {
+    float phase = (float)(now % SHORE_IDLE_BREATH_MS) / (float)SHORE_IDLE_BREATH_MS;
+    if (phase < SHORE_IDLE_BREATH_RISE) return shore_smooth(phase / SHORE_IDLE_BREATH_RISE);
+    return 1.0f - shore_smooth((phase - SHORE_IDLE_BREATH_RISE) / (1.0f - SHORE_IDLE_BREATH_RISE));
+}
+#endif
+
 static void shore_set_dark(void) {
     if (!shore_last_output_dark) {
         rgblight_driver.set_color_all(0, 0, 0);
@@ -842,12 +852,20 @@ static bool shore_host_active(void) {
 }
 
 static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t active_epoch) {
-    // The tide has gone out: dark, and nothing to compute.
     float tide = shore_tide_at(now, &shore_remote);
+#if SHORE_IDLE_GLOW
+    // Once the tide is out, the idle glow: it fades in over the end of the
+    // ebb and out again as the tide returns.
+    float glow = 1.0f - shore_smooth(tide / SHORE_IDLE_GLOW_BLEND);
+    float glow_reach = glow > 0.0f ? shore_idle_reach(now) : 0.0f;
+    bool idle = tide <= 0.0f;
+#else
+    // The tide has gone out: dark, and nothing to compute.
     if (tide <= 0.0f) {
         shore_set_dark();
         return;
     }
+#endif
     uint32_t since_return = now - shore_remote.return_start;
     float returning = (shore_remote.return_start != 0 && since_return < SHORE_RETURN_MS)
         ? 1.0f - shore_smooth((float)since_return / (float)SHORE_RETURN_MS) : 0.0f;
@@ -885,6 +903,13 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
             x, shore_v[i], &scene, now, energy,
             &chroma_ripple, &hue_ripple
         );
+#if SHORE_IDLE_GLOW
+        if (idle) {
+            // The waves are out of sight: keep the glow's colour steady.
+            chroma_ripple = 0.0f;
+            hue_ripple = 0.0f;
+        }
+#endif
         shore_arrival_t arrival = shore_arrival_at(x, shore_v[i], elapsed, normal);
         float f = arrival.field;
         // The tide: the lit area follows the shoreline. While it flows back
@@ -907,6 +932,17 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         // including the baseline; no LED is abruptly switched to its minimum.
         float level = (min + (max-min)*shore_clamp(f,0.0f,1.0f)) * coverage;
         if (is_top) level = shore_clamp(level,0.0f,SHORE_TOP_OUTPUT_CAP);
+#if SHORE_IDLE_GLOW
+        // The idle glow (underglow only): a faint, slow tide of its own,
+        // between a floor and a peak relative to the sea-edge baseline.
+        float glow_peak = SHORE_IDLE_GLOW_PEAK * under_min_sea;
+        if (glow > 0.0f && !is_top) {
+            float reached = shore_tide_coverage(x, shore_v[i], glow_reach);
+            float glow_level = glow * glow_peak *
+                (SHORE_IDLE_GLOW_FLOOR + (1.0f - SHORE_IDLE_GLOW_FLOOR) * reached);
+            if (glow_level > level) level = glow_level;
+        }
+#endif
         uint8_t r,g,b;
         // LEDs 1/6 are white in French and Irish modes, including morphs.
         // LED 7 always uses the current language/base palette, even on NAV/SYM.
@@ -929,7 +965,19 @@ static void shore_render(uint32_t now, layer_state_t state, bool left, uint32_t 
         colour.a = a_ch - angle * b_ch;
         colour.b = b_ch + angle * a_ch;
 
-        shore_rgb_scaled(shore_linear_from_lab(colour), level, &r,&g,&b);
+        shore_linear_rgb_t linear = shore_linear_from_lab(colour);
+        shore_rgb_scaled(linear, level, &r,&g,&b);
+#if SHORE_IDLE_GLOW
+        if (idle && !is_top) {
+            // At these levels a channel rounding between 0 and 1 would blink
+            // with each breath: one too dim to stay lit at the floor stays off.
+            uint8_t fr, fg, fb;
+            shore_rgb_scaled(linear, glow_peak * SHORE_IDLE_GLOW_FLOOR, &fr, &fg, &fb);
+            if (!fr) r = 0;
+            if (!fg) g = 0;
+            if (!fb) b = 0;
+        }
+#endif
         rgblight_driver.set_color(i,r,g,b); // BUFFER ONLY, no flush
     }
     rgblight_driver.flush();               // exactly one WS2812 transfer / half / frame

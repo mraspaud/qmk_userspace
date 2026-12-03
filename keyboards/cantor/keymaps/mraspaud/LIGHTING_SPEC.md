@@ -1,6 +1,6 @@
 # Cantor Pro MX — Ambient Lighting Specification
 
-**Status:** v0.5 — v0.4 implemented; v0.5 adds the tide and the weather (Section 7.4)  
+**Status:** v0.6 — v0.5 implemented; v0.6 adds the idle glow (Section 7.4)  
 **Hardware:** 42. Keebs Cantor Pro MX v3, reversible PCB, two RP2040-based halves  
 **Primary design:** Shore (organic sea-to-beach illumination)  
 **Future interchangeable effects:** Tide and Living Light
@@ -271,10 +271,10 @@ The sea answers *how* the keyboard is used, slowly, never to individual key pres
 
 **Tide (idle).** Any key press on either half counts as use; layer state and USB activity alone do not.
 
-- After **4 minutes** without a key press, the sea starts to recede, and over the next **6 minutes** it leaves the keyboard: dark at **10 minutes**.
+- After **4 minutes** without a key press, the sea starts to recede, and over the next **6 minutes** it leaves the keyboard: out at **10 minutes**.
 - The ebb is the departure of Section 7.3's architectural seam, not a fade: the lit area follows a feathered shoreline moving seaward, so the beach dries first and the sea edge keeps a faint glow longest. Waves continue but cannot reach the dry part.
 - The first key press brings the tide back over **5 seconds** from wherever it is: the shoreline flows back towards the beach with a broad swell just behind it. A partly ebbed sea continues from its current level, without restarting or dipping. The longer power-up entrance (Section 7.2) remains for a cold start.
-- A dark, ebbed keyboard renders nothing and draws no LED power.
+- **Idle glow (v0.6).** Once the tide is out, the keyboard is not dark: a faint glow breathes across the full width of the underglow, about one breath every **12 seconds**. Each breath is a small tide of its own: it rises at the sea edge, slowly reaches the beach, and draws back, lingering at the sea edge and reaching the beach only near its top. It peaks at about half the sea-edge baseline and never goes fully off, so no LED blinks on and off at these 8-bit levels; a colour channel too dim to stay lit at the lowest point stays off for the whole breath. The top LEDs stay dark, and the waves' colour shimmer is still. The glow fades in over the end of the ebb and out as the tide returns. It can be disabled, for complete darkness and no LED power once the tide is out.
 
 **Weather (typing).** Typing energy, from 0 to 1, is the key rate smoothed over about 10 seconds, counted only above a calm rate (about 1 key/s) and scaled to full at about 4 keys/s. It rises towards that over about **45 seconds** and falls back over about **2.5 minutes**, like a sea building faster than it settles.
 
@@ -314,7 +314,8 @@ The sea answers *how* the keyboard is used, slowly, never to individual key pres
 | Alternate effect selected in source | Geometry, synchronisation, palettes, and top LEDs need no rewrite |
 | Normal rendering performance | Output never exceeds **30 fps**; one batched seven-LED output per half per frame; measured computation/transport does not degrade typing or split reliability |
 | Reduced frame rate / scheduler jitter | Wave progression and OKLab morphing retain their correct elapsed-time behaviour instead of slowing or speeding with frame count |
-| No key press for 4–10 minutes (v0.5) | The sea recedes towards the sea edge, the beach dark first; dark at 10 minutes |
+| No key press for 4–10 minutes (v0.5) | The sea recedes towards the sea edge, the beach dark first; out at 10 minutes |
+| Tide out (v0.6) | A faint, slow glow breathes from the sea edge to the beach and back, about every 12 s; never fully off, no LED blinking, top LEDs dark |
 | Key press while ebbing or dark (v0.5) | The tide flows back over about 5 seconds from its current level, without restarting or dipping; both halves together |
 | A few seconds of frantic typing (v0.5) | No visible change |
 | Minutes of fast typing (v0.5) | Larger, more frequent and faster waves (about twice the rate), stronger shimmer, slightly brighter; calms down over a few minutes after typing stops |

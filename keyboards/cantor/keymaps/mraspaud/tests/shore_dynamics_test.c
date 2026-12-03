@@ -147,7 +147,12 @@ static void test_ebb_and_return(void) {
     run_for(3 * MIN, 0, 0); // 7 min idle
     assert(tide_now() > 0.2f && tide_now() < 0.8f);
     run_for(3 * MIN + 8 * S, 0, 0); // just past 10 min (20 s of entrance included)
-    assert(tide_now() == 0.0f && led_sum() == 0);
+    assert(tide_now() == 0.0f);
+#if SHORE_IDLE_GLOW
+    assert(led_sum() > 0); // the idle glow, not darkness
+#else
+    assert(led_sum() == 0);
+#endif
 
     nsent = 0;
     mock_ms += FRAME;
@@ -180,6 +185,74 @@ static void test_partial_return(void) {
     run_for(SHORE_RETURN_MS + 200, 0, 0);
     assert(tide_now() == 1.0f);
 }
+
+#if SHORE_IDLE_GLOW
+// Over one breath with the tide out: never dark, no LED channel blinking
+// between 0 and on, top LED dark, visibly breathing, and on the sea half
+// below the normal calm baseline.
+static void idle_glow_side(bool left) {
+    mock_left = left;
+    start();
+    uint8_t normal_lo[7][3];
+    memset(normal_lo, 255, sizeof(normal_lo));
+    run_for(2 * MIN, 0, 0);
+    for (uint32_t end = mock_ms + 30 * S; mock_ms < end;) { // normal Shore
+        mock_flushed = false;
+        run_for(FRAME, 0, 0);
+        for (int i = 0; i < 7; i++)
+            for (int c = 0; c < 3; c++)
+                if (mock_flushed && mock_leds[i][c] < normal_lo[i][c]) normal_lo[i][c] = mock_leds[i][c];
+    }
+    run_for(9 * MIN, 0, 0);
+    assert(tide_now() == 0.0f);
+    uint8_t lo[7][3], hi[7][3];
+    memset(lo, 255, sizeof(lo));
+    memset(hi, 0, sizeof(hi));
+    for (uint32_t end = mock_ms + SHORE_IDLE_BREATH_MS; mock_ms < end;) {
+        mock_flushed = false;
+        run_for(FRAME, 0, 0);
+        if (!mock_flushed) continue;
+        assert(led_sum() > 0);
+        for (int i = 0; i < 7; i++)
+            for (int c = 0; c < 3; c++) {
+                if (mock_leds[i][c] < lo[i][c]) lo[i][c] = mock_leds[i][c];
+                if (mock_leds[i][c] > hi[i][c]) hi[i][c] = mock_leds[i][c];
+            }
+    }
+    bool breathing = false;
+    for (int i = 0; i < 7; i++)
+        for (int c = 0; c < 3; c++) {
+            assert(lo[i][c] > 0 || hi[i][c] == 0); // no blinking channel
+            if (i == 6) assert(hi[i][c] == 0);     // top LED dark
+            if (hi[i][c] > lo[i][c]) breathing = true;
+            if (left && i != 6) assert(hi[i][c] <= normal_lo[i][c]); // subtle
+        }
+    assert(breathing);
+}
+static void test_idle_glow_sea(void) { idle_glow_side(true); }
+static void test_idle_glow_beach(void) { idle_glow_side(false); }
+
+// Each breath lingers at the sea edge and reaches the beach only near its
+// top: at least half of the glow for over half the breath at the sea-most
+// LED, for under a third of it at the beach-most LED.
+static void test_idle_reach(void) {
+    float sea_x = 1e9f, beach_x = -1e9f;
+    for (int half = 0; half < 2; half++)
+        for (int i = 0; i < 6; i++) {
+            float x = shore_from_sea(shore_u[i], half == 0);
+            if (x < sea_x) sea_x = x;
+            if (x > beach_x) beach_x = x;
+        }
+    int sea = 0, beach = 0, n = 0;
+    for (uint32_t t = 0; t < SHORE_IDLE_BREATH_MS; t += 10, n++) {
+        float reach = shore_idle_reach(t);
+        if (shore_tide_coverage(sea_x, 0.33f, reach) >= 0.5f) sea++;
+        if (shore_tide_coverage(beach_x, 0.33f, reach) >= 0.5f) beach++;
+    }
+    assert(sea * 2 > n);
+    assert(beach > 0 && beach * 3 < n);
+}
+#endif
 
 // The secondary renders exactly the master's frames from the packets alone.
 typedef struct {
@@ -231,7 +304,7 @@ static void test_split_identity(void) {
     mock_ms = 0;
     shore_init();
     step_t st;
-    int compared = 0, dark = 0, lit = 0;
+    int compared = 0, idle = 0, lit = 0;
     while (read(fd[0], &st, sizeof(st)) == (ssize_t)sizeof(st)) {
         mock_ms += FRAME;
         mock_flushed = false;
@@ -241,14 +314,15 @@ static void test_split_identity(void) {
         if (st.flushed) {
             assert(memcmp(mock_leds, st.leds, sizeof(st.leds)) == 0);
             compared++;
-            if (led_sum() == 0) dark++; else lit++;
+            if (shore_tide_at(mock_ms, &shore_remote) == 0.0f) idle++;
+            if (led_sum() > 0) lit++;
         }
     }
     int status;
     waitpid(pid, &status, 0);
     assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-    assert(compared > 1000 && dark > 0 && lit > 1000);
-    printf("  split: %d identical frames (%d lit, %d dark)\n", compared, lit, dark);
+    assert(compared > 1000 && idle > 0 && lit > 1000);
+    printf("  split: %d identical frames (%d lit, %d with the tide out)\n", compared, lit, idle);
 }
 
 static void run(const char *name, void (*test)(void)) {
@@ -275,6 +349,11 @@ int main(void) {
     run("energy", test_energy);
     run("ebb and return", test_ebb_and_return);
     run("partial return", test_partial_return);
+#if SHORE_IDLE_GLOW
+    run("idle glow, sea half", test_idle_glow_sea);
+    run("idle glow, beach half", test_idle_glow_beach);
+    run("idle glow reach", test_idle_reach);
+#endif
     run("split identity", test_split_identity);
     printf("PASS: tide, typing energy, split identity\n");
     return 0;
